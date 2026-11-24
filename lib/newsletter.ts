@@ -1811,10 +1811,104 @@ export const EDICAO_24: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+// Semana da janela do reaproveitamento (23 a 30/11), antes do resultado final da 2ª fase
+// do 47º (3/12). Termômetro sem matéria: quanto a FGV pede jurisprudência.
+//
+// SEM TRAVESSÃO no conteúdo (decisão do Pedro de 23/set/2026).
+//
+// Termômetro medido em 23/nov/2026 (scratchpad/juris25.cjs, juris25b.cjs, juris25c.cjs e
+// conta25.cjs). Marcador de tribunal (STF, STJ, TST, TSE, "tribunais superiores", súmula,
+// jurisprudência, "entendimento do/consolidado", OJ, repercussão geral, repetitivo) nas
+// 2.232 questões do acervo: 191 com marcador, 111 no comando (as duas últimas frases do
+// enunciado). As 191 foram lidas uma a uma: 69 mandam responder pelo entendimento de um
+// tribunal; nas outras, o tribunal está na história ("impetrou no STF"), numa alternativa
+// de competência ou é o próprio tema de lei (a súmula vinculante como instituto, art.
+// 103-A). Das 111 marcadas no comando, 42 (38%) não pediam nada ao tribunal: por isso vale
+// a leitura à mão, não o regex. A busca de recall ("precedente", "posicionamento",
+// "orientação", "Corte", "tribunais") achou mais uma: 1682ea96, 38º, Opiniões Consultivas
+// da Corte IDH. São 70 no acervo. O 46º, fora do acervo, foi lido no caderno oficial tipo 3
+// (s.oab.org.br/arquivos/2026/05/c58cbc52-...pdf): 4, as questões 17 e 18 (Direitos
+// Humanos; Constitucional vai da 11 à 16) e 78 e 79 (Processo do Trabalho). Total: 74 de
+// 2.312. Por prova: 3,7 (18º-27º), 2,1 (29º-37º, sem o 28º) e 1,8 (38º-47º); nenhuma no
+// 33º, no 40º e no 41º. Trabalho + Processo do Trabalho: 41, todas citando o TST, 22 com
+// "entendimento consolidado do TST" ao pé da letra. Última vez: Ética no 19º (só 18º e
+// 19º), Constitucional no 31º, Penal no 24º, Processo Penal no 32º. Novas: Direitos
+// Humanos no 38º, 45º e 46º (2); Civil no 45º e 47º (2). Na plataforma, as 70 quase não
+// têm resposta (31 respostas de 11 pessoas), então não há taxa a citar.
+//
+// Questão: 16 do caderno tipo 1 do 39º (prova de 19/11/2023; caderno s.oab.org.br/
+// arquivos/2023/11/8340b3e9-...pdf), gabarito definitivo B (.../2023/12/a664be30-...pdf,
+// com as anuladas 18, 49 e 63 do tipo 1; notícias oab.org.br/noticia/61666 e 61800). Na
+// plataforma: 19 respostas válidas de 17 pessoas (treino B 7, D 5, C 2, A 1; diagnóstico
+// B 3, D 1), nenhuma de simulado.
+//
+// Fontes da lei: o Planalto derrubou a conexão (curl 56). Constituição na norma atualizada
+// da Câmara (www2.camara.leg.br/legin/fed/consti/1988/constituicao-1988-5-outubro-1988-
+// 322142-normaatualizada-pl.html, compilada até a EC 140/2026): arts. 22 (não fala em
+// deficiência), 23, II, 24, XIV e §§ 1º a 3º, 25, § 1º, e 30, I e II. A contagem da
+// curiosidade é do mesmo texto: "portador(a)(s) de deficiência" 11 vezes; "com
+// deficiência" 4, vindas das ECs 94/2016 (art. 100, § 2º), 103/2019 (art. 40, § 4º-A, e
+// art. 201, § 1º, I) e 114/2021 (ADCT, art. 107-A).
+//
+// Datas: o portal do Exame não publicou nada depois de 12/11 (examedeordem.oab.org.br).
+// Notícia da OAB de 12/11 (oab.org.br/noticia/64787) e edital complementar do
+// reaproveitamento (s.oab.org.br/arquivos/2026/11/3c15fa78-...pdf), itens 1.1.1.1, 1.1.5
+// e 1.1.6; edital do 48º para isenção, taxa e locais. A nota da FGV sobre o uso de IA na
+// correção da 2ª fase ficou de fora: só apareceu em jornal e em blog de curso, sem o texto
+// oficial.
+export const EDICAO_25: NewsletterEdicao = {
+  numero: 25,
+  subject: "☕ Café com OAB #25: a FGV pede cada vez menos jurisprudência",
+  preheader:
+    "Procurei em 29 provas as questões que mandam responder pelo entendimento de um tribunal: eram 3,7 por prova e agora são 1,8, e mais da metade é do TST. E o reaproveitamento fecha segunda.",
+  intro: [
+    "O reaproveitamento da 1ª fase abriu ontem (23/11) às 17h e fecha na segunda (30/11), às 17h. 📌 Quem passou na 1ª fase do 47º e não passou na 2ª tem até lá, e os detalhes estão na notícia.",
+    "No termômetro, a dúvida de quem tem 47 dias pela frente: lei seca ou jurisprudência? Contei quantas vezes a FGV manda responder <strong>pelo entendimento de um tribunal</strong>, e a resposta é: pouco, e cada vez menos. 📊",
+    "E a questão da semana é de Constitucional, matéria que não pede jurisprudência no comando desde o 31º: a resposta está escrita na Constituição, e na plataforma 9 das 19 respostas erraram. ⚖️",
+  ],
+  termometro:
+    "🟢 <strong>A 1ª fase é de lei seca, e cada vez mais.</strong> Procurei, em 29 provas do 18º ao 47º (as 28 do acervo e o 46º, no caderno oficial; o 28º ficou de fora), as questões que mandam responder pelo entendimento de um tribunal, pela jurisprudência ou por súmula. Achei <strong>74 em 2.312</strong>, uma em cada 31. 📉 <strong>E o pedido está sumindo:</strong> eram 3,7 por prova do 18º ao 27º, 2,1 do 29º ao 37º e 1,8 do 38º ao 47º. O 33º, o 40º e o 41º não tiveram nenhuma. ⚖️ <strong>Quando pede, mais da metade é do TST:</strong> 41 das 74 são de Trabalho e Processo do Trabalho, 22 delas com a mesma fórmula no comando, o “<em>entendimento consolidado do TST</em>”. Em Ética foram só duas, no 18º e no 19º. Em Constitucional, a última foi no 31º; em Penal e Processo Penal, no 32º. 👀 <strong>Mas o pedido apareceu em dois lugares:</strong> Direitos Humanos passou a pedir a Corte Interamericana e o STF (no 38º, no 45º e duas vezes no 46º), e Civil, que não tinha nenhuma até o 44º, pediu as súmulas do STJ no 45º e a jurisprudência do STJ e do STF no 47º. Uma ressalva: a conta pega o pedido escrito no enunciado. A resposta certa pode seguir uma súmula sem o enunciado avisar.",
+  questao: {
+    titulo: "🎯 A questão da semana: quem legisla sobre a pessoa com deficiência",
+    fonte: "FGV · Exame de Ordem XXXIX/2023 · a prova de 19 de novembro de 2023 · na plataforma, 9 das 19 respostas erraram",
+    enunciado:
+      "O Governador do Estado Alfa, recém-empossado, apresentou projeto de lei à Assembleia Legislativa no qual propôs políticas de proteção específicas, direcionadas às pessoas com deficiência no âmbito do seu Estado, visto ser esta uma de suas pautas durante a campanha eleitoral. Com base na situação hipotética narrada e no sistema jurídico-constitucional brasileiro, em relação ao projeto de lei, assinale a opção correta.",
+    alternativas: [
+      { letra: "A", texto: "A competência para legislar sobre a proteção das pessoas com deficiência é matéria de interesse local, de competência dos Municípios." },
+      { letra: "B", texto: "Os Estados podem legislar concorrentemente com a União sobre a matéria." },
+      { letra: "C", texto: "À União compete, privativamente, legislar sobre a proteção das pessoas com deficiência." },
+      { letra: "D", texto: "O projeto de lei está de acordo com a CRFB/88, visto que trata de matéria que o texto constitucional dispõe, expressamente, ser afeta à competência residual dos Estados." },
+    ],
+    gabarito: "B",
+    comentario:
+      "A resposta está no art. 24 da Constituição: “<em>Compete à União, aos Estados e ao Distrito Federal legislar concorrentemente sobre</em>” uma lista de 16 matérias, e a do inciso XIV é a do enunciado, “<em>proteção e integração social das pessoas portadoras de deficiência</em>”. Na competência concorrente, a União fica com as normas gerais (§ 1º), o Estado suplementa (§ 2º) e, sem lei federal de normas gerais, o Estado exerce a competência plena (§ 3º). O projeto do Governador cabe nesse espaço: é a letra B. 🔍 A letra A erra o ente: o Município legisla sobre interesse local (art. 30, I) e, aqui, só suplementa a lei federal e a estadual (art. 30, II). A C erra o tipo: a matéria não está no art. 22, que lista o que a União legisla privativamente. E a D, a mais marcada entre as erradas, erra o motivo, como explico abaixo. Resposta: <strong>B</strong>.",
+  },
+  pegadinha:
+    "A letra D levou 6 dos 9 erros, e ela acerta a metade: o Estado pode, sim, legislar sobre o tema. 🎭 O erro está no motivo. A competência residual dos Estados existe e está no art. 25, § 1º: “<em>São reservadas aos Estados as competências que não lhes sejam vedadas por esta Constituição</em>”. Ela cobre o que a Constituição não distribuiu. A proteção da pessoa com deficiência foi distribuída com todas as letras, no art. 24, XIV, e por isso é concorrente. Repare que a própria alternativa se contradiz: o que está “expressamente” no texto não é residual. 🧠 <strong>Fixa assim:</strong> o mesmo tema aparece duas vezes na Constituição. No art. 23, II, é a competência comum de “<em>cuidar da saúde e assistência pública, da proteção e garantia das pessoas portadoras de deficiência</em>”: agir, e aí entram todos os entes, inclusive o Município. No art. 24, XIV, é legislar, e o Município não está no caput. Agir é o 23; legislar é o 24.",
+  noticia: {
+    titulo: "📰 Tá rolando: a janela do reaproveitamento está aberta até segunda",
+    texto:
+      "📌 <strong>Reaproveitamento:</strong> a inscrição pra usar a 1ª fase do 47º no 48º abriu ontem (23/11) às 17h e vai até as 17h de segunda (30/11), no site da FGV, com boleto de <strong>R$ 175,00</strong> (item 1.1.1.1 do edital complementar). Podem pedir os aprovados na 1ª fase do 47º que tenham sido “<em>reprovados, ausentes ou eliminados na 2ª fase</em>” (item 1.1.6), e quem já tinha se inscrito no 48º pelo caminho normal também pode pedir (item 1.1.5). ⚠️ <strong>Repare na ordem:</strong> a janela fecha antes do resultado final da 2ª fase do 47º, que tem “<em>data provável de 3 de dezembro de 2026</em>”, então quem recorreu da nota decide sem saber o resultado. 💳 Pra todo mundo do 48º: resultado definitivo da isenção em 2/12, prazo limite pra pagar a taxa em 4/12 e locais da prova objetiva em 4/1. Todas as datas estão em <a href=\"" +
+      APP_URL +
+      "/editais/48-exame-oab\" style=\"color:#c8a04a;font-weight:600;\">aprovaoab.app.br/editais/48-exame-oab</a>.",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "A FGV escreveu “<em>pessoas com deficiência</em>”, mas o art. 24, XIV, diz “<em>pessoas portadoras de deficiência</em>”. 📖 A Constituição usa a expressão antiga 11 vezes; a nova, só 4, todas trazidas por emendas de 2016 pra cá (as de número 94, 103 e 114). Na prova, quem procura a palavra exata do artigo não acha; quem conhece a regra, acha. 😉",
+  },
+  dica:
+    "São <strong>47 dias</strong> até 10 de janeiro. 🧭 Se a prova é de lei seca, o estudo também é: leia o artigo, não o resumo dele. Em Constitucional, comece pelas competências, lado a lado: o art. 21 (o que a União faz), o 22 (o que a União legisla privativamente), o 23 (o que todos os entes fazem), o 24 (o que União, Estados e DF legislam concorrentemente) e o 30 (o Município). A questão de hoje mora na fronteira entre o 23 e o 24. ⚖️ No Trabalho e no Processo do Trabalho, a exceção: ali a súmula do TST faz parte da matéria. 📌 No 48º, a isenção definitiva sai em 2/12 e o boleto vence em 4/12. 🎯 Pra saber onde você está nas outras matérias, o <a href=\"" +
+    APP_URL +
+    "/dashboard\" style=\"color:#c8a04a;font-weight:600;\">diagnóstico</a> leva 10 minutos e é de graça. Boa semana. 🍀",
+  examDays: 47,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_24
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_25

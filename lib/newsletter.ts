@@ -1905,10 +1905,98 @@ export const EDICAO_25: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+// Semana de três datas: isenção definitiva do 48º (2/12), resultado final da 2ª fase do
+// 47º (3/12) e prazo limite da taxa do 48º (4/12). Termômetro sem matéria: a dica da
+// palavra absoluta ("sempre", "nunca", "apenas"...), continuação da #23.
+//
+// SEM TRAVESSÃO no conteúdo (decisão do Pedro de 23/set/2026).
+//
+// Termômetro medido em 30/nov/2026 (scratchpad/abs26.cjs). Palavras: sempre, nunca, jamais,
+// somente, apenas, exclusivamente, "em hipótese alguma" e "em nenhuma hipótese", com
+// fronteira de palavra que enxerga acento (o \b do JavaScript não enxerga o "ê") e sem
+// contar "não somente", "não apenas" e "não só". "Qualquer", "necessariamente" e
+// "independentemente" ficaram de fora: medidos à parte (angulos26.cjs), não funcionam como
+// absolutos no texto da FGV (o último é a certa em 27%). Nas 8.928 alternativas das 2.232
+// questões do acervo: 1.016 com a palavra, certa em 133 (13,1%); sem, 7.912, certa em 2.099
+// (26,5%). Exclusivamente 5/67, sempre 5/46, apenas 71/520, somente 51/360. Por bloco: 15,2%
+// (18º-27º), 13,3% (29º-37º), 10,1% (38º-47º). Por matéria (40+ alternativas): Constitucional
+// 7,9% (114), Tributário 23,9% (67), Penal 21,5% (65), Empresarial 2,2% (46). Nas 500
+// questões com só uma alternativa absoluta, ela é a certa em 56. O 46º (fora do acervo) não
+// entrou. Plataforma: 1.166 erros, 147 na alternativa absoluta (12,6%); sorteando entre as
+// erradas de cada questão seriam 144 (12,4%). Ângulos medidos e descartados antes deste:
+// prazos (só 31 questões com as 4 alternativas de tempo, 12 respostas na plataforma) e leis
+// citadas pelo número (só 138 questões; a FGV cita a lei pelo nome).
+//
+// Questão: 38 do caderno tipo 1 do 45º (prova de 21/12/2025), gabarito definitivo D, sem
+// anuladas no tipo 1 (s.oab.org.br/arquivos/2026/01/183549bb-ee34-4ac4-aefb-5962d96acca0.pdf,
+// notícia oab.org.br/noticia/63765). Na plataforma só 3 respostas (diagnóstico D 2, C 1): a
+// fonte não cita taxa. A candidata com mais erros caindo na absoluta (43fc450b, 34º) ficou
+// fora pelo mesmo motivo da #25: a resposta depende de jurisprudência sobre fracionamento de
+// precatório. Exemplo do 35º na pegadinha: questão 6 do tipo 1, gabarito preliminar C
+// (s.oab.org.br/arquivos/2022/07/9d54ed95-...pdf, notícia 59908); anuladas só a 50 e a 59
+// (notícia 59951).
+//
+// Fontes da lei: Código Civil (arts. 270, 276 e 1.997) na norma atualizada da Câmara
+// (www2.camara.leg.br/legin/fed/lei/2002/lei-10406-10-janeiro-2002-432893-normaatualizada-
+// pl.html); Estatuto (art. 56, § 1º) em .../lei/1994/lei-8906-4-julho-1994-349751-
+// normaatualizada-pl.html.
+//
+// Datas: edital do 48º, cronograma e item 2.6.8.1 (quem teve a isenção indeferida paga até
+// 4/12); notícia da OAB de 12/11 (oab.org.br/noticia/64787) pro resultado final da 2ª fase.
+// O portal do Exame não publicou nada depois de 12/11.
+export const EDICAO_26: NewsletterEdicao = {
+  numero: 26,
+  subject: "☕ Café com OAB #26: testei a dica do “sempre” e do “apenas”",
+  preheader:
+    "Em 8.928 alternativas, as que têm “sempre”, “apenas” ou “exclusivamente” foram a certa 13% das vezes, contra 27% das outras. E a questão da semana mostra quando a dica derruba.",
+  intro: [
+    "Semana de datas: a isenção definitiva do 48º sai amanhã (2/12), o resultado final da 2ª fase do 47º tem data provável na quinta (3/12) e o boleto do 48º vence na sexta (4/12). 📌 Os detalhes estão na notícia.",
+    "No termômetro, testei a dica de prova mais repetida que existe: desconfiar da alternativa com “sempre”, “nunca” ou “apenas”. Ela funciona, mas pela metade, e quem erra na plataforma não está usando. 📊",
+    "E a questão da semana é o caso em que a dica derruba: a única alternativa com “apenas” era a certa, porque o “apenas” estava no artigo. ⚖️",
+  ],
+  termometro:
+    "🟡 <strong>A palavra absoluta é pista, não regra.</strong> Na #23 vimos que a letra e o tamanho da alternativa não dizem nada sobre o gabarito. Desta vez testei a dica de cursinho mais famosa: desconfiar de “sempre”, “nunca”, “jamais”, “apenas”, “somente”, “exclusivamente” e parecidas. Nas 8.928 alternativas das 28 provas do acervo, 1.016 têm uma dessas palavras (sem contar “não apenas” e “não somente”). 📉 <strong>E elas são a certa bem menos:</strong> 13% das vezes, contra 27% das alternativas sem nenhuma delas. “Exclusivamente” foi a certa em 5 de 67; “sempre”, em 5 de 46. A pista ficou mais forte com o tempo (15% do 18º ao 27º, 10% do 38º ao 47º) e muda de matéria pra matéria: em Constitucional, a absoluta foi a certa em 8% das vezes; em Tributário, em 24%, quase o acaso. ⚠️ <strong>Mas não é regra:</strong> em 133 questões, a certa tinha a palavra absoluta. E nas 500 em que só uma alternativa tinha, ela foi a certa 56 vezes. 👀 <strong>E quem erra na plataforma não está usando a pista:</strong> os erros caem na alternativa absoluta 12,6% das vezes, praticamente o que daria sortear entre as erradas (12,4%).",
+  questao: {
+    titulo: "🎯 A questão da semana: o “apenas” que veio do artigo",
+    fonte: "FGV · Exame de Ordem XLV/2025 · a prova de 21 de dezembro de 2025",
+    enunciado:
+      "Mateus e Pedro adquiriram um veículo de Joana, figurando ambos como devedores solidários. Foi pactuado que o pagamento seria feito no prazo de 30 dias, contado da data da celebração do contrato. Ocorre que, dez dias após o acordo, Mateus faleceu, deixando dois herdeiros. Sobre as obrigações de cada um dos herdeiros de Mateus, assinale a afirmativa correta.",
+    alternativas: [
+      { letra: "A", texto: "Estão obrigados a pagar a dívida como um todo, se a obrigação for divisível, com direito de ação regressiva contra Pedro." },
+      { letra: "B", texto: "Estão desobrigados de qualquer pagamento, pois a responsabilidade pelo pagamento não é transmitida aos herdeiros." },
+      { letra: "C", texto: "São obrigados, individualmente, a pagar a dívida que corresponder ao devedor solidário falecido, pois a obrigação é divisível." },
+      { letra: "D", texto: "São obrigados a pagar apenas a parte que corresponder à sua cota hereditária, pois a obrigação é divisível." },
+    ],
+    gabarito: "D",
+    comentario:
+      "A resposta está no art. 276 do Código Civil: “<em>Se um dos devedores solidários falecer deixando herdeiros, nenhum destes será obrigado a pagar senão a quota que corresponder ao seu quinhão hereditário, salvo se a obrigação for indivisível</em>”. A solidariedade não passa inteira pra cada herdeiro: cada um responde só pela sua quota, e a dívida aqui é de dinheiro, que se divide. É a letra D. 🔍 A letra A inverte a exceção: cobrar a dívida inteira de cada herdeiro só caberia se a obrigação fosse indivisível. A B esquece que “<em>A herança responde pelo pagamento das dívidas do falecido</em>” (art. 1.997). E a C cobra de cada herdeiro a parte inteira de Mateus, quando o artigo limita cada um à sua quota. Resposta: <strong>D</strong>.",
+  },
+  pegadinha:
+    "A armadilha aqui é a própria dica do termômetro: quem descarta por reflexo a alternativa com “apenas” joga fora a certa. 🎭 O “apenas” da D não é exagero da banca, é a tradução do artigo, que diz “<em>nenhum destes será obrigado a pagar senão a quota</em>”. E a lei fala assim o tempo todo. No 35º, a certa de Ética dizia que o ex-presidente de Seccional tem “<em>apenas direito de voz</em>”, porque o Estatuto diz que ele é membro honorário vitalício “<em>somente com direito a voz em suas sessões</em>” (art. 56, § 1º). 🧠 <strong>Fixa assim:</strong> palavra absoluta que você não reconhece de nenhum artigo é sinal amarelo; a que você reconhece do artigo é a resposta.",
+  noticia: {
+    titulo: "📰 Tá rolando: três datas do Exame nesta semana",
+    texto:
+      "📌 <strong>Quarta (2/12):</strong> sai o resultado definitivo da análise dos pedidos de isenção da taxa do 48º. Quem tiver o pedido negado precisa imprimir o boleto na página de acompanhamento da FGV, “<em>para pagamento até o dia 4 de dezembro de 2026</em>” (item 2.6.8.1 do edital): são só dois dias. 📌 <strong>Quinta (3/12):</strong> o resultado final da 2ª fase do 47º tem “<em>data provável de 3 de dezembro de 2026</em>”. 💳 <strong>Sexta (4/12):</strong> é o prazo limite pra pagar a taxa de inscrição do 48º, pra todo mundo que ainda não pagou. O reaproveitamento da 1ª fase do 47º fechou ontem (30/11), às 17h. Depois disso, a próxima data é 4/1, com os locais da prova objetiva, e a prova é 10/1. Todas as datas estão em <a href=\"" +
+      APP_URL +
+      "/editais/48-exame-oab\" style=\"color:#c8a04a;font-weight:600;\">aprovaoab.app.br/editais/48-exame-oab</a>.",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "O Código Civil tem a regra espelho pro lado de quem recebe. Se quem morre é um dos credores solidários, o art. 270 diz que cada herdeiro “<em>só terá direito a exigir e receber a quota do crédito que corresponder ao seu quinhão hereditário</em>”, com a mesma ressalva da obrigação indivisível. 🔁 Repare no “só”: mais uma palavra absoluta que é a própria regra. Na prova, a pergunta pode vir pelo lado de quem deve ou de quem recebe, e a resposta tem o mesmo desenho: cada herdeiro, a sua quota. 😉",
+  },
+  dica:
+    "São <strong>40 dias</strong> até 10 de janeiro. 🧭 Como usar a pista sem cair nela: primeiro, resolva pela regra. Se ficar entre duas, pergunte de onde veio a palavra absoluta. Se você reconhece o “somente” de um artigo, ele é a resposta; se é a banca apertando a frase, desconfie. E nunca elimine uma alternativa só pela palavra: 133 respostas certas do acervo tinham uma. 📌 No 48º, o boleto vence na sexta (4/12). 🎯 Pra saber onde você está nas matérias, o <a href=\"" +
+    APP_URL +
+    "/dashboard\" style=\"color:#c8a04a;font-weight:600;\">diagnóstico</a> leva 10 minutos e é de graça. Boa semana. 🍀",
+  examDays: 40,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_25
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_26

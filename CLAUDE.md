@@ -85,7 +85,7 @@ As colunas `timestamp` do schema público (`question_attempts`, `simulados`, `us
 ### Stripe
 
 - Webhook em `/api/stripe/webhook` — valida assinatura com `stripe.webhooks.constructEvent` antes de processar qualquer evento
-- Eventos tratados: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
+- Eventos tratados (os oito têm que estar habilitados no endpoint, no painel): `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.payment_failed`, `mandate.updated`
 - `lib/stripe.ts` exporta instância singleton do cliente Stripe
 
 Planos live:
@@ -94,6 +94,35 @@ Planos live:
 **O preço exibido sai de `lib/planos.ts`, não de string solta.** Estava escrito à mão em quatro arquivos (vitrine, FAQ, tela do trial, perfil). `PRECO_PRO_ANTERIOR` e `PROMOCAO_ATE` são `null`: o R$ 29 riscado **nunca foi cobrado de ninguém**, então exibi-lo como preço anterior era âncora inventada, e "promocional de lançamento" sem data era promessa que não dava pra cobrar. Se houver aumento real, os dois voltam juntos — o valor antigo e o prazo.
 
 O plano **Aprovação** foi removido da vitrine: não aparece mais na landing e o checkout rejeita `plano !== "pro"` (`app/api/stripe/checkout/route.ts`). O valor `"aprovacao"` permanece nos tipos, no webhook (`planoFromPriceId`) e nos badges admin apenas como plumbing defensivo, para reintroduzir um tier premium real no futuro (ex.: 2ª fase). `STRIPE_PRICE_APROVACAO` segue no env mas o price está arquivado na Stripe.
+
+### Pix na assinatura (Pix Automático)
+
+Tudo nesta seção foi **medido** na área restrita de teste da Stripe (dez/2026, API `2026-04-22.dahlia`), e boa parte contradiz o que a documentação levava a supor. Mudar qualquer ponto pede teste de novo, não releitura da documentação.
+
+**O Pix entra por dois caminhos, e o portal não é um deles:**
+
+| Momento | Caminho | Mandato (teto R$ 29, mensal) |
+|---|---|---|
+| Assinar direto | Checkout `mode: "subscription"` (`/api/stripe/checkout`) | `PIX_MANDATO_CHECKOUT` |
+| Escolher no trial ou trocar a forma | Checkout `mode: "setup"` (`/api/stripe/forma-de-pagamento`) | `PIX_MANDATO_SETUP`, com o nome "AprovaOAB Pro" |
+| Portal ("Gerenciar") | só cartão | nenhum |
+
+- **O portal cria o mandato com o teto padrão de R$ 400** e ignora o gravado na assinatura. Por isso ele usa uma configuração de formas de pagamento só com cartão (painel: Portal do cliente → Formas de pagamento → Configuração). Sem ela, o aluno autoriza R$ 400 no app do banco, contra os R$ 29 que a tela de assinatura promete.
+- **Em `mode: "subscription"` o Checkout só aceita `amount`, `payment_schedule`, `end_date` e `amount_includes_iof` no mandato.** `amount_type`, `currency`, `reference` e `start_date` derrubam o checkout inteiro (500). Sem `reference`, o banco mostra o nome da conta, "AprovaOAB". Em `mode: "setup"` todos são aceitos.
+- **A forma de pagamento mora no CLIENTE.** `salvarFormaDePagamento` (webhook da sessão em modo setup) grava a forma nova como padrão do cliente e limpa a da assinatura, que é o que o portal faz ao trocar o cartão. Assim a troca vale por qualquer das duas portas, inclusive para quem assinou pelo Checkout, que grava a forma na assinatura. A forma antiga não é desligada: desligar um Pix revoga o mandato, e no meio de um débito em processamento isso o derrubaria.
+- **O banco não guarda a forma de pagamento.** O perfil pergunta à Stripe (`GET /api/stripe/forma-de-pagamento`): a da assinatura ou, sem ela, a padrão do cliente, a mesma ordem que a Stripe segue.
+- **O mandato começa 3 dias depois de criado** (`start_date`, em tempo real). No teste, um trial que acabou antes disso foi cobrado normalmente; não há garantia de que um banco real aceite o débito antes do início.
+
+**O que os eventos fazem, e o que não acontece:**
+- **O Checkout com Pix só completa a sessão depois do pagamento**, já com `payment_status = "paid"` (no modo setup, depois da autorização no banco). Pix que vence não gera evento de sessão nem cria assinatura; o aluno vê o vencimento na tela do Checkout. `async_payment_succeeded` e `async_payment_failed` nunca vieram nos testes: os handlers e a guarda do `unpaid` ficam para o caso que a Stripe documenta.
+- Assinatura e fatura só nascem depois do pagamento: cartão recusado no Checkout não gera `invoice.payment_failed`.
+- `mandate.updated` chega até antes de a forma ser ligada ao cliente. Só importa o de status `inactive` (revogação no banco), e ele só avisa o aluno se o Pix revogado for a forma em uso.
+- **Renovação:** o débito fica em `processing` (minutos no teste, dias na vida real) com a assinatura `active`, e o aluno segue Pro. Na área restrita, um débito recusado **cancelou a assinatura na hora** (`payment_failed`), sem retentativa nem `past_due`; na produção, depende das novas tentativas configuradas no painel.
+- O payload do webhook vem na versão da API **do endpoint**, não na do SDK. Por isso `assinaturaDaFatura` lê `parent.subscription_details` e também o antigo `invoice.subscription`.
+
+**Trial:** começa sem forma de pagamento (`payment_method_collection: "if_required"`). Sem forma no fim, a Stripe cancela (`missing_payment_method: "cancel"`, motivo `cancellation_requested`, então sem o e-mail de fim de acesso). O lembrete sai no `trial_will_end`, 3 dias antes do fim.
+
+**Teste de cobrança é só com chave `sk_test_`.** O `.env.development.local` é permanente: mantém o `npm run dev` longe da Stripe de produção, e o `npm run build` não o lê. `NEXT_PUBLIC_APP_URL` não pode ficar vazia nele, porque `app/layout.tsx` faz `new URL()` com ela.
 
 ### Cobrança recusada — a régua de avisos
 

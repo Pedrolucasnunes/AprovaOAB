@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { CtaButton } from "@/components/site/cta-button";
 import { Reveal } from "@/components/site/reveal";
 import { SectionHeading } from "@/components/site/section-heading";
-import { PRECO_PRO, PRECO_PRO_ANTERIOR, PROMOCAO_ATE } from "@/lib/planos";
+import { PRECO_PRO, PRECO_PRO_ANTERIOR, PROMOCAO_ATE, RECURSOS_PRO } from "@/lib/planos";
 import { cn } from "@/lib/utils";
 
 type Plan = {
@@ -18,6 +18,8 @@ type Plan = {
   description: string;
   features: string[];
   cta: string;
+  /** Destino do botão. Sem ele, o padrão do `CtaButton` (/cadastro). */
+  href?: string;
   featured?: boolean;
 };
 
@@ -48,23 +50,14 @@ const PLANS: Plan[] = [
     period: "/mês",
     note: PROMOCAO_ATE ? `Preço promocional até ${PROMOCAO_ATE}` : undefined,
     description: "Pra saber se você passaria hoje, e fechar o que falta até a prova.",
-    // ORDEM DELIBERADA: simulado primeiro, questões ilimitadas em terceiro.
-    //
-    // Era o inverso. Dos 10 depoimentos de `lib/depoimentos.ts`, 4 citam o
-    // simulado por nome e 8 elogiam o relatório por matéria ("ver exatamente
-    // quais matérias preciso melhorar", "onde eu tô errando", "já tenho um
-    // norte"); nenhum menciona volume de questões. E o teto de 10/dia é batido
-    // por uma minoria dos usuários free — o que ninguém consome não é o que
-    // vende. O primeiro bullet promete o VEREDITO, não o formato: é o relatório
-    // que as pessoas descrevem, o simulado é o veículo.
-    features: [
-      "Simulados completos no padrão FGV, com o relatório que mostra se você passaria hoje",
-      "Plano dinâmico, que se ajusta aos seus erros",
-      "Questões ilimitadas",
-      "Revisão dos erros",
-      "Tudo do Grátis",
-    ],
+    // A ordem é deliberada e o porquê está em `RECURSOS_PRO` (lib/planos.ts).
+    features: [...RECURSOS_PRO, "Tudo do Grátis"],
     cta: "Assinar o Pro",
+    // Quem já tem conta não pode cair no cadastro: o proxy manda o logado com
+    // `?plano=` para /dashboard/assinar. Até dez/2026 este botão ia para
+    // /cadastro puro, o proxy devolvia o logado ao painel, e nenhum aluno com
+    // conta conseguia assinar a partir daqui.
+    href: "/cadastro?plano=pro",
     featured: true,
   },
 ];
@@ -135,6 +128,7 @@ function PlanCard({ plan }: { plan: Plan }) {
           variant={plan.featured ? "default" : "outlineDark"}
           className="w-full"
           label={plan.cta}
+          href={plan.href}
         />
       </div>
     </div>

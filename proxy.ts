@@ -98,9 +98,13 @@ export async function proxy(req: NextRequest) {
     return responder(NextResponse.redirect(loginUrl))
   }
 
-  // Já autenticado tentando acessar login/cadastro → dashboard
+  // Já autenticado tentando acessar login/cadastro → dashboard. Com `?plano=`,
+  // que é o "Assinar o Pro" da landing, o destino é a página de assinatura:
+  // mandar para o painel quem clicou para pagar era o beco sem saída que
+  // deixou o upgrade inalcançável de jun a dez/2026.
   if (user && (pathname === "/login" || pathname === "/cadastro")) {
-    return responder(NextResponse.redirect(new URL("/dashboard", req.url)))
+    const destino = req.nextUrl.searchParams.has("plano") ? "/dashboard/assinar" : "/dashboard"
+    return responder(NextResponse.redirect(new URL(destino, req.url)))
   }
 
   if (user) {

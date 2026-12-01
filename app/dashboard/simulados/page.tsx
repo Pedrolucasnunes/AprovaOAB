@@ -93,7 +93,7 @@ export default function SimuladosPage() {
           // navegar — até agora o usuário era jogado noutra página em silêncio.
           toast.info("Simulados completos são do plano Pro.")
           marcarCta(trialDisponivel ? "trial" : "planos")
-          router.push(trialDisponivel ? "/dashboard/perfil/trial" : "/#planos")
+          router.push(trialDisponivel ? "/dashboard/perfil/trial" : "/dashboard/assinar")
           return
         }
         if (res.status === 409 && data.emAndamento) {
@@ -288,7 +288,7 @@ export default function SimuladosPage() {
                   className="gap-2 text-base font-semibold px-6"
                   asChild
                 >
-                  <Link href="/#planos" onClick={() => marcarCta("planos")}>
+                  <Link href="/dashboard/assinar" onClick={() => marcarCta("planos")}>
                     <Lock className="h-4 w-4" /> Ver o plano completo
                   </Link>
                 </Button>

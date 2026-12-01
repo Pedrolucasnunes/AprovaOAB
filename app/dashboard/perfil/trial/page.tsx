@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import {
-  Sparkles, CheckCircle2, CreditCard, CalendarClock, XCircle,
+  Sparkles, CheckCircle2, Wallet, CalendarClock, XCircle,
   ArrowRight, Loader2, ArrowLeft,
 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
@@ -106,7 +106,7 @@ export default function TrialPage() {
     )
   }
 
-  const cobrancaDate = new Date(Date.now() + TRIAL_DAYS * 86_400_000)
+  const fimDoTeste = new Date(Date.now() + TRIAL_DAYS * 86_400_000)
     .toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })
 
   return (
@@ -146,17 +146,21 @@ export default function TrialPage() {
         </CardContent>
       </Card>
 
+      {/* O teste começa sem forma de pagamento (`payment_method_collection:
+          if_required` no checkout). Esta tela dizia "cartão de crédito
+          necessário" e prometia cobrança automática; as duas coisas deixaram
+          de ser verdade. */}
       <Card className="border-primary/30 bg-primary/5">
         <CardHeader>
-          <CardTitle className="text-base">Como funciona a cobrança</CardTitle>
+          <CardTitle className="text-base">Como funciona</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-start gap-3">
-            <CreditCard className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <Wallet className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-foreground">Cartão de crédito necessário</p>
+              <p className="text-sm font-medium text-foreground">Sem cartão e sem Pix para começar</p>
               <p className="text-sm text-muted-foreground">
-                Você cadastra o cartão agora, mas <strong>nada é cobrado hoje</strong>.
+                Você começa o teste sem informar forma de pagamento. <strong>Nada é cobrado</strong>.
               </p>
             </div>
           </div>
@@ -164,9 +168,10 @@ export default function TrialPage() {
           <div className="flex items-start gap-3">
             <CalendarClock className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-foreground">Primeira cobrança: {cobrancaDate}</p>
+              <p className="text-sm font-medium text-foreground">O teste vai até {fimDoTeste}</p>
               <p className="text-sm text-muted-foreground">
-                {PRECO_PRO}/mês a partir do dia {TRIAL_DAYS + 1}, automaticamente — se você não cancelar antes.
+                Para continuar no Pro depois disso, escolha Pix ou cartão no seu perfil. A assinatura
+                segue por {PRECO_PRO}/mês, e a gente avisa por e-mail 3 dias antes do fim do teste.
               </p>
             </div>
           </div>
@@ -174,10 +179,10 @@ export default function TrialPage() {
           <div className="flex items-start gap-3">
             <XCircle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-foreground">Cancele em 1 clique</p>
+              <p className="text-sm font-medium text-foreground">Se não escolher, volta ao grátis</p>
               <p className="text-sm text-muted-foreground">
-                Vá em <strong>Perfil → Gerenciar assinatura</strong> a qualquer momento dentro dos {TRIAL_DAYS} dias.
-                Sem ligação, sem email, sem cobrança.
+                Sem forma de pagamento, o teste termina sozinho em {fimDoTeste} e sua conta volta ao
+                plano grátis, sem cobrança. Seu progresso fica salvo.
               </p>
             </div>
           </div>
@@ -197,8 +202,8 @@ export default function TrialPage() {
       </div>
 
       <p className="text-xs text-muted-foreground text-center">
-        Ao continuar, você concorda em ser cobrado automaticamente após o período de teste,
-        salvo se cancelar antes do fim do trial.
+        Ao continuar, você começa um teste de {TRIAL_DAYS} dias sem cobrança. Depois dele, o Pro só
+        continua se você escolher uma forma de pagamento.
       </p>
     </div>
   )

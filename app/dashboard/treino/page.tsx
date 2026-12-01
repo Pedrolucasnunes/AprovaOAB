@@ -695,7 +695,7 @@ function TreinoPageInner() {
                 Ajuste automático e revisão dinâmica vêm com o Pro.
               </p>
               <Link
-                href="/#planos"
+                href="/dashboard/assinar"
                 className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
                 Conhecer o Pro

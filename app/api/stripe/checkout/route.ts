@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
-import { stripe, STRIPE_PRICES, ensureStripeCustomer } from "@/lib/stripe"
+import { stripe, STRIPE_PRICES, ensureStripeCustomer, PIX_MANDATO_CHECKOUT } from "@/lib/stripe"
 import { requireUser } from "@/lib/auth-server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { rateLimit } from "@/lib/rate-limit"
@@ -76,18 +76,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Origem da requisição inválida" }, { status: 400 })
     }
 
+    // Sem `payment_method_types`, de propósito: a Stripe mostra as formas de
+    // pagamento ligadas no painel (hoje cartão e Pix). Fixar a lista aqui
+    // esconderia qualquer forma nova ligada depois.
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${origin}/assinar/sucesso?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/#planos`,
+      // Volta para onde o aluno estava. Era `/#planos`, a landing.
+      cancel_url: wantsTrial ? `${origin}/dashboard/perfil/trial` : `${origin}/dashboard/assinar`,
+      // Pix Automático: o aluno autoriza no banco um teto mensal, não o preço.
+      payment_method_options: { pix: { mandate_options: PIX_MANDATO_CHECKOUT } },
+      // O teste começa sem forma de pagamento. Quem não escolher Pix ou cartão
+      // até o fim volta ao grátis sozinho, sem cobrança (`cancel`, e não
+      // `pause`: pausada, a assinatura ficaria pendurada para sempre).
+      ...(wantsTrial ? { payment_method_collection: "if_required" as const } : {}),
       subscription_data: {
         metadata: {
           supabase_user_id: user.id,
           ...(wantsTrial ? { trial: "true" } : {}),
         },
-        ...(wantsTrial ? { trial_period_days: TRIAL_DAYS } : {}),
+        ...(wantsTrial
+          ? {
+              trial_period_days: TRIAL_DAYS,
+              trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } },
+            }
+          : {}),
       },
     })
 

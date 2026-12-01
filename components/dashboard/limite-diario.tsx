@@ -65,7 +65,10 @@ const ROTAS: Record<Destino, string> = {
   desempenho: "/dashboard/desempenho",
   calendario: "/dashboard/calendario",
   trial: "/dashboard/perfil/trial",
-  planos: "/#planos",
+  // Era "/#planos", cujo botão levava o logado ao cadastro e o cadastro o
+  // devolvia ao painel: a parede vendia um upgrade que não abria. O destino
+  // continua se chamando `planos` no evento para a métrica não quebrar.
+  planos: "/dashboard/assinar",
   questoes: "/dashboard/questoes",
 }
 

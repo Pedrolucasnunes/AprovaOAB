@@ -323,7 +323,7 @@ Senha:    /recuperar-senha → e-mail → /auth/confirm (token_hash) → /recupe
 ```
 
 **Para onde vai quem acabou de entrar sai de um lugar só: `lib/destino-apos-entrar.ts`.** `destinoAposEntrar` serve às três saídas do navegador (login com senha, código de conta pendente no login e o modal de reenvio), e `/auth/callback` aplica a mesma regra no Google. A ordem é a página que o proxy guardou em `?redirect=`, depois a compra pendente do Passe (ver "Passe 48º"), depois o painel, com o onboarding para quem ainda não fez.
-- **O `?redirect=` só vale como caminho do próprio site** (`caminhoInterno`, que compara a origem do endereço já resolvido). Ele ia cru para `window.location.href`, o que aceitava qualquer endereço, inclusive de outro site.
+- **O `?redirect=` só vale como caminho do próprio site** (`caminhoInterno`). O proxy o preenche com a página que a pessoa tentou abrir antes de entrar; ele ia cru para `window.location.href`, o que aceitava qualquer endereço, inclusive de outro site. A checagem compara a origem do endereço já resolvido, não o texto, e recusa o caminho que, resolvido, começa com `//`.
 
 **O tamanho do código é configuração do painel ("Email OTP Length"), não do site.** `components/auth/campo-codigo.tsx` é o único campo de código (cadastro, login de conta pendente e o modal de reenvio) e tem 8 casas com mínimo de 6: aceita os dois tamanhos, porque código já enviado continua valendo depois de o painel mudar. Mexer no tamanho é sempre na ordem deploy → painel.
 

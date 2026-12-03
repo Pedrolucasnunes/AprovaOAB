@@ -34,17 +34,23 @@ export const metadata: Metadata = {
  * mesmo endereço duas vezes. É só valor inicial de um campo que ela pode
  * editar: nada é gravado, e endereço malformado cai na validação normal do
  * `type="email"`.
+ *
+ * `?plano=` chega dos botões de compra da vitrine. Com `passe`, quem cria a
+ * conta vai direto para a tela do Passe (`lib/destino-apos-entrar.ts`).
  */
 export default async function CadastroPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string }>
+  searchParams: Promise<{ email?: string; plano?: string }>
 }) {
-  const { email } = await searchParams
+  const { email, plano } = await searchParams
 
   return (
     <AuthShell>
-      <CadastroForm emailInicial={typeof email === "string" ? email : ""} />
+      <CadastroForm
+        emailInicial={typeof email === "string" ? email : ""}
+        plano={typeof plano === "string" ? plano : undefined}
+      />
     </AuthShell>
   )
 }

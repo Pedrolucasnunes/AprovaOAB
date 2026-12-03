@@ -80,9 +80,14 @@ export async function GET(req: NextRequest) {
     // O Passe não mexe no `plano`: o sinal de que o webhook passou é o prazo
     // gravado. Quem estava no teste do Pro ainda tem `plano = "pro"` nesse
     // instante, então olhar o plano confirmaria cedo demais.
+    // `onboardingPendente`: quem comprou logo depois de criar a conta pulou o
+    // onboarding (lib/destino-apos-entrar.ts), e a tela o abre depois da compra.
     if (produto === "passe") {
       if (!passeAtivo(userData.acesso_ate)) return responder("aguardando_webhook")
-      return responder("confirmado", { acessoAte: userData.acesso_ate })
+      return responder("confirmado", {
+        acessoAte: userData.acesso_ate,
+        onboardingPendente: user.user_metadata?.onboarding_completed !== true,
+      })
     }
 
     const plano = userData.plano ?? "free"

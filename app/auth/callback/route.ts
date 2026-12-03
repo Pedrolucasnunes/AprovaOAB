@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { marcarTurma } from "@/lib/turmas-server"
 import { TURMA_COOKIE, contaRecemCriada } from "@/lib/turmas"
+import { INTENCAO_COOKIE, destinoDaIntencao } from "@/lib/destino-apos-entrar"
 
 export async function GET(req: NextRequest) {
   const { searchParams, origin } = new URL(req.url)
@@ -54,6 +55,16 @@ export async function GET(req: NextRequest) {
     // turma um aluno antigo que apenas clicou num link compartilhado.
     if (user && contaRecemCriada(user.created_at)) {
       await marcarTurma(user.id, cookieStore.get(TURMA_COOKIE)?.value)
+    }
+
+    // Quem veio do "Comprar o Passe" da landing vai direto à tela do Passe; o
+    // onboarding fica para depois da compra. O cookie vale uma entrada só
+    // (ver lib/destino-apos-entrar.ts).
+    const intencao = cookieStore.get(INTENCAO_COOKIE)?.value
+    if (user && intencao !== undefined) {
+      cookieStore.set(INTENCAO_COOKIE, "", { path: "/", maxAge: 0 })
+      const destino = destinoDaIntencao(intencao)
+      if (destino) return NextResponse.redirect(`${origin}${destino}`)
     }
 
     const needsOnboarding = !user?.user_metadata?.onboarding_completed

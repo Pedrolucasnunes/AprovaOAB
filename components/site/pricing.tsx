@@ -84,8 +84,9 @@ const PASSE: Plan = {
   description: `Tudo do Pro até ${PASSE_ACESSO_ATE_TEXTO}, pagando uma vez só. Sem assinatura e sem renovação.`,
   features: [...RECURSOS_PRO, "Tudo do Grátis"],
   cta: "Comprar o Passe",
-  // O proxy manda quem já tem conta, com `?plano=`, para /dashboard/assinar,
-  // onde o Passe é o primeiro.
+  // Logado, o proxy manda direto para /dashboard/assinar, onde o Passe é o
+  // primeiro. Sem conta, a pessoa se cadastra (ou entra) e cai na mesma tela,
+  // sem passar pelo painel: ver lib/destino-apos-entrar.ts.
   href: "/cadastro?plano=passe",
   featured: true,
 };

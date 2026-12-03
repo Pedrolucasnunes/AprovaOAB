@@ -14,6 +14,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
+import { destinoAposEntrar } from "@/lib/destino-apos-entrar"
 import { CampoCodigo, codigoPronto, codigoVazio } from "@/components/auth/campo-codigo"
 import { VerificacaoHumana, type VerificacaoHumanaHandle } from "@/components/auth/verificacao-humana"
 
@@ -149,7 +150,7 @@ export function ReenviarAtivacaoModal({
     }
 
     const precisaOnboarding = !data.user?.user_metadata?.onboarding_completed
-    router.push(precisaOnboarding ? "/dashboard?onboarding=true" : "/dashboard")
+    router.push(destinoAposEntrar(precisaOnboarding))
   }
 
   return (

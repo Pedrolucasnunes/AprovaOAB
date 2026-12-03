@@ -172,6 +172,12 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 
 **Durante a venda, a oferta das paredes é o Passe**, não o teste: o CTA do estado `recorrente` vira "Ver o Passe 48º", com `destino: "passe"` no `parede_cta_clicado`. A parede continua sem preço.
 
+**Quem clica em "Comprar o Passe" sem estar logado cai, depois de entrar, direto na tela do Passe** (`/dashboard/assinar`), sem o onboarding no meio. Vale para conta nova e para quem já tinha conta e entra pelo login ou pelo Google.
+- O `?plano=passe` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro. Outro `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
+- Cookie, e não a query, porque o retorno do Google vem do Supabase: a query do `redirectTo` só chega ao `/auth/callback` se a lista de endereços do painel (Authentication → URL Configuration) deixar, e o painel muda sem deploy. O cadastro por e-mail também troca de tela duas vezes (código, depois login).
+- O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`.
+- Depois de `PASSE_VENDA_ATE` a intenção não leva a lugar nenhum e a entrada segue o caminho normal.
+
 ### Cobrança recusada — a régua de avisos
 
 **A lista de `enabled_events` mora no painel do Stripe, não no repositório.** Handler sem evento habilitado falha em silêncio: nenhum erro, nenhum log, nenhum teste vermelho. Foi o que aconteceu de abr a ago/2026 — o webhook tratava `invoice.payment_failed` desde sempre, o evento nunca esteve habilitado no endpoint, e **nenhum aluno com cartão recusado foi avisado**. O `past_due` chegava certo pelo `customer.subscription.updated`, então só o e-mail sumia. **Ao adicionar um `case` novo no switch, habilitar o evento no painel é parte da tarefa** — conferir com `stripe.webhookEndpoints.list()`.
@@ -314,6 +320,9 @@ Cadastro: email/senha → código no email → verifyOtp → onboarding modal
 Google:   signInWithOAuth → /auth/callback → verifica onboarding_completed → dashboard
 Senha:    /recuperar-senha → e-mail → /auth/confirm (token_hash) → /recuperar-senha/nova-senha
 ```
+
+**Para onde vai quem acabou de entrar sai de um lugar só: `lib/destino-apos-entrar.ts`.** `destinoAposEntrar` serve às três saídas do navegador (login com senha, código de conta pendente no login e o modal de reenvio), e `/auth/callback` aplica a mesma regra no Google. A ordem é a página que o proxy guardou em `?redirect=`, depois a compra pendente do Passe (ver "Passe 48º"), depois o painel, com o onboarding para quem ainda não fez.
+- **O `?redirect=` só vale como caminho do próprio site** (`caminhoInterno`, que compara a origem do endereço já resolvido). Ele ia cru para `window.location.href`, o que aceitava qualquer endereço, inclusive de outro site.
 
 **O tamanho do código é configuração do painel ("Email OTP Length"), não do site.** `components/auth/campo-codigo.tsx` é o único campo de código (cadastro, login de conta pendente e o modal de reenvio) e tem 8 casas com mínimo de 6: aceita os dois tamanhos, porque código já enviado continua valendo depois de o painel mudar. Mexer no tamanho é sempre na ordem deploy → painel.
 

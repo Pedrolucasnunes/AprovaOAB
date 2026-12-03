@@ -302,6 +302,8 @@ export async function sendPasseLiberadoEmail(opts: {
   firstName: string | null
   acessoAte: Date
   testeEncerrado: boolean
+  /** O aluno tinha autorizado o Pix Automático no teste, e a autorização foi cancelada. */
+  pixDesligado: boolean
 }): Promise<void> {
   if (!resend) {
     logWarning("RESEND_API_KEY não configurada, pulando email", {
@@ -318,6 +320,9 @@ export async function sendPasseLiberadoEmail(opts: {
     `Pagamento confirmado. Você tem acesso a tudo até ${ate}: simulados completos com o relatório por matéria, questões sem limite e o plano que se ajusta aos seus erros.`,
     ...(opts.testeEncerrado
       ? ["Seu teste grátis do Pro foi encerrado, e nenhuma cobrança do Pro vai acontecer. Daqui até lá, o seu acesso é pelo Passe."]
+      : []),
+    ...(opts.pixDesligado
+      ? ["A autorização do Pix Automático que você deu no teste também foi cancelada, e nenhum débito vai sair por ela."]
       : []),
   ]
 

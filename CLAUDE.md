@@ -116,6 +116,7 @@ Tudo nesta seção foi **medido** na área restrita de teste da Stripe (dez/2026
 - **A forma de pagamento mora no CLIENTE.** `salvarFormaDePagamento` (webhook da sessão em modo setup) grava a forma nova como padrão do cliente e limpa a da assinatura, que é o que o portal faz ao trocar o cartão. Assim a troca vale por qualquer das duas portas, inclusive para quem assinou pelo Checkout, que grava a forma na assinatura. A forma antiga não é desligada: desligar um Pix revoga o mandato, e no meio de um débito em processamento isso o derrubaria.
 - **O banco não guarda a forma de pagamento.** O perfil pergunta à Stripe (`GET /api/stripe/forma-de-pagamento`): a da assinatura ou, sem ela, a padrão do cliente, a mesma ordem que a Stripe segue.
 - **O mandato começa 3 dias depois de criado** (`start_date`, em tempo real). No teste, um trial que acabou antes disso foi cobrado normalmente; não há garantia de que um banco real aceite o débito antes do início.
+- **Cancelar a assinatura NÃO revoga o mandato.** A autorização continua `active` no banco do aluno, com a forma ainda ligada ao cliente; o que a revoga é desligar a forma (`paymentMethods.detach`), e o `mandate.updated` com `inactive` chega na hora. A compra do Passe faz isso ao encerrar o teste (ver "Passe 48º"). Os outros fins de assinatura (cancelamento pelo aluno, cobrança esgotada) ainda deixam a autorização ativa.
 
 **O que os eventos fazem, e o que não acontece:**
 - **O Checkout com Pix só completa a sessão depois do pagamento**, já com `payment_status = "paid"` (no modo setup, depois da autorização no banco). Pix que vence não gera evento de sessão nem cria assinatura; o aluno vê o vencimento na tela do Checkout. `async_payment_succeeded` e `async_payment_failed` nunca vieram nos testes: os handlers e a guarda do `unpaid` ficam para o caso que a Stripe documenta.
@@ -163,8 +164,8 @@ No sentido contrário, quem tem o Passe não abre teste nem assinatura do Pro (`
 
 **O webhook só libera com o pagamento confirmado** (`checkout.session.completed` fora do `unpaid`, ou `async_payment_succeeded`). Em `liberarPasse` (`lib/services/passe.ts`), a ordem é o que torna a repetição segura:
 1. grava `acesso_ate` como o maior entre o atual e `PASSE_ACESSO_ATE`, o que é idempotente;
-2. se havia teste do Pro, cancela a assinatura na hora e sincroniza a linha. O motivo fica `cancellation_requested`, então não sai o e-mail de fim de acesso;
-3. manda a confirmação (`sendPasseLiberadoEmail`), que nunca lança.
+2. se havia teste do Pro, cancela a assinatura na hora e sincroniza a linha. O motivo fica `cancellation_requested`, então não sai o e-mail de fim de acesso. Depois desliga as formas Pix do cliente (`desligarPixAutomatico`), porque o cancelamento sozinho deixa a autorização do Pix Automático ativa no banco. Esse passo nunca lança: o reenvio do evento não voltaria a ele, porque a assinatura já não está em teste;
+3. manda a confirmação (`sendPasseLiberadoEmail`), que nunca lança. Ela diz que o teste acabou e, se havia Pix, que a autorização foi cancelada.
 
 Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só gera um aviso (`logWarning`) para conferir o estorno. Nada é estornado sozinho.
 

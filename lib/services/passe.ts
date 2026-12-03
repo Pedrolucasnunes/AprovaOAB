@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { logWarning } from "@/lib/logger"
 import { parseDbDate } from "@/lib/datas"
 import { PASSE_ACESSO_ATE } from "@/lib/planos"
-import { sincronizarAssinatura } from "@/lib/services/assinatura"
+import { sincronizarAssinatura, desligarPixAutomatico } from "@/lib/services/assinatura"
 import { sendPasseLiberadoEmail } from "@/lib/email"
 
 /**
@@ -116,7 +116,10 @@ async function encerrarTesteDoPro(
   if (sub.status === "trialing") {
     await stripe.subscriptions.cancel(sub.id)
     await sincronizarAssinatura(sub.id, eventId)
-    const pixDesligado = await desligarPixAutomatico(idDe(sub.customer), eventId)
+    // Sem isto, quem escolheu Pix no teste ficaria com a autorização mensal
+    // ativa no banco. O `customer.subscription.deleted` deste cancelamento
+    // também passa por ela; aqui é para o e-mail de confirmação poder dizer.
+    const pixDesligado = await desligarPixAutomatico(idDe(sub.customer), sub.id, eventId)
     return { pixDesligado }
   }
 
@@ -129,37 +132,4 @@ async function encerrarTesteDoPro(
     })
   }
   return null
-}
-
-/**
- * Desliga as formas Pix do cliente depois de encerrar o teste. Cancelar a
- * assinatura NÃO revoga o mandato do Pix Automático (medido na área de teste em
- * dez/2026): sem isto, quem escolheu Pix no teste e comprou o Passe ficaria com
- * a autorização mensal ativa no app do banco, para uma assinatura que não
- * existe mais. Desligar a forma é o que revoga o mandato.
- *
- * Cartão fica: não deixa autorização nenhuma no banco. O Pix avulso do próprio
- * Passe não entra na lista, porque o Checkout em modo pagamento não o guarda no
- * cliente.
- *
- * O `mandate.updated` que vem depois não avisa o aluno: a forma já não está no
- * cliente e o plano já é free (`avisarPixAutomaticoCancelado`).
- *
- * Nunca lança. O teste já foi encerrado, e o reenvio do evento não passaria por
- * aqui de novo (a assinatura não está mais em teste): se falhar, o Sentry
- * avisa, e a forma se desliga à mão no painel da Stripe.
- */
-async function desligarPixAutomatico(customerId: string | null, eventId: string): Promise<boolean> {
-  if (!customerId) return false
-  try {
-    const formas = await stripe.paymentMethods.list({ customer: customerId, type: "pix", limit: 100 })
-    for (const pm of formas.data) await stripe.paymentMethods.detach(pm.id)
-    return formas.data.length > 0
-  } catch (err) {
-    Sentry.captureException(err, {
-      tags: { area: "stripe-webhook" },
-      extra: { event_id: eventId, customerId, phase: "desligar-pix-do-teste" },
-    })
-    return false
-  }
 }

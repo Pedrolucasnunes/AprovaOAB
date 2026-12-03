@@ -9,6 +9,7 @@ import {
   avisarPixExpirado,
   lembrarFimDoTeste,
   avisarPixAutomaticoCancelado,
+  desligarPixAutomatico,
 } from "@/lib/services/assinatura"
 import { salvarFormaDePagamento } from "@/lib/services/forma-de-pagamento"
 import { liberarPasse } from "@/lib/services/passe"
@@ -92,7 +93,12 @@ export async function POST(req: NextRequest) {
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription
-        await sincronizarAssinatura(sub.id, event.id)
+        const { sub: atual } = await sincronizarAssinatura(sub.id, event.id)
+        // Só no fim de fato. Quem pediu para cancelar continua com o Pix até o
+        // fim do período pago, e isso chega como `updated`.
+        if (event.type === "customer.subscription.deleted") {
+          await desligarPixAutomatico(idDe(atual.customer), atual.id, event.id)
+        }
         break
       }
 

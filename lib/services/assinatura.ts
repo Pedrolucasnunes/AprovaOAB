@@ -333,6 +333,73 @@ export async function avisarPixAutomaticoCancelado(
   })
 }
 
+/** Status de onde a assinatura não volta: não cobra mais nada. */
+const ASSINATURA_ENCERRADA = ["canceled", "incomplete_expired"]
+
+/**
+ * Desliga as formas Pix do cliente quando a assinatura dele termina. Cancelar a
+ * assinatura NÃO revoga o mandato do Pix Automático (medido na área de teste em
+ * dez/2026): sem isto, a autorização mensal continuaria ativa no app do banco
+ * do aluno, para uma assinatura que não existe mais. Desligar a forma
+ * (`paymentMethods.detach`) é o que revoga o mandato, na hora.
+ *
+ * Só no fim de fato: o `customer.subscription.deleted` e o teste que a compra
+ * do Passe encerra. O pedido de cancelamento (`cancel_at_period_end`) não passa
+ * por aqui: o período pago ainda corre, e o Pix segue ligado até ele acabar.
+ *
+ * Nada é desligado se o cliente tiver outra assinatura que ainda cobra. Um
+ * evento atrasado ou reenviado da assinatura velha, chegando depois de o aluno
+ * assinar de novo com Pix, revogaria a autorização nova, e a renovação
+ * seguinte falharia.
+ *
+ * Cartão fica: não deixa autorização no banco. O Pix avulso do Passe não entra
+ * na lista, porque o Checkout em modo pagamento não o guarda no cliente. O
+ * `mandate.updated` que vem depois não avisa o aluno, porque a forma já não
+ * está no cliente (`avisarPixAutomaticoCancelado`).
+ *
+ * Nunca lança. A assinatura já acabou, e sem ela a autorização que ficar para
+ * trás não cobra nada: o pior caso é continuar listada no banco. Se falhar, o
+ * Sentry avisa e a forma se desliga à mão no painel da Stripe.
+ */
+export async function desligarPixAutomatico(
+  customerId: string | null,
+  assinaturaEncerrada: string,
+  eventId: string,
+): Promise<boolean> {
+  if (!customerId) return false
+  try {
+    const assinaturas = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })
+    // A que acabou de terminar fica de fora pelo id, e não só pelo status: a
+    // lista pode ainda não refletir o cancelamento feito um instante antes.
+    const outraCobra = assinaturas.data.some(
+      (s) => s.id !== assinaturaEncerrada && !ASSINATURA_ENCERRADA.includes(s.status),
+    )
+    if (outraCobra) return false
+
+    const formas = await stripe.paymentMethods.list({ customer: customerId, type: "pix", limit: 100 })
+    for (const pm of formas.data) {
+      try {
+        await stripe.paymentMethods.detach(pm.id)
+      } catch (err) {
+        // A compra do Passe e o `customer.subscription.deleted` do mesmo teste
+        // chegam juntos e podem desligar a mesma forma ao mesmo tempo: quem
+        // perde a corrida acha a forma já solta, e isso não é falha.
+        const agora = await stripe.paymentMethods.retrieve(pm.id)
+        if (agora.customer) throw err
+      }
+    }
+    return formas.data.length > 0
+  } catch (err) {
+    // Cliente apagado na Stripe: as formas foram junto, não há o que desligar.
+    if ((err as { code?: string }).code === "resource_missing") return false
+    Sentry.captureException(err, {
+      tags: { area: "stripe-webhook" },
+      extra: { event_id: eventId, customerId, subscriptionId: assinaturaEncerrada, phase: "desligar-pix" },
+    })
+    return false
+  }
+}
+
 // O e-mail de fim de acesso. Diferente do `invoice.payment_failed`, aqui o evento
 // não carrega o e-mail do cliente, só o id, então é preciso buscar na Stripe.
 // Best-effort como todos os outros: nunca deixa o webhook falhar.

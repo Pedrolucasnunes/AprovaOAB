@@ -11,6 +11,7 @@ import { Clock, Target, BarChart2, Loader2, Trash2, AlertTriangle, ArrowRight, B
 import { toast } from "sonner"
 import Link from "next/link"
 import { META_APROVACAO, metaTextColor, metaBarColor } from "@/lib/metrics"
+import { PASSE_NOME, passeAVenda, planoDeAcesso } from "@/lib/planos"
 
 interface SimuladoRealizado {
   id: string
@@ -45,7 +46,7 @@ export default function SimuladosPage() {
   // O simulado não tem parede: o free nunca chega a tentar, porque o botão já é
   // trial/assinar. Então o gatilho que medimos é o clique neste hero — o
   // `estado` "simulado" o separa dos dois estados do limite diário.
-  const marcarCta = (destino: "trial" | "planos") =>
+  const marcarCta = (destino: "trial" | "planos" | "passe") =>
     trackClient(PAREDE_CTA_CLICADO, { estado: "simulado", origem: "simulado_hero", destino })
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export default function SimuladosPage() {
           .order("created_at", { ascending: false }),
         supabase
           .from("users")
-          .select("plano, trial_used")
+          .select("plano, trial_used, acesso_ate")
           .eq("id", user.id)
           .single(),
       ])
@@ -69,7 +70,8 @@ export default function SimuladosPage() {
       const todos = simuladosRes.data ?? []
       setSimuladosRealizados(todos.filter((s: any) => s.acertos !== null))
       setEmAndamento(todos.filter((s: any) => s.acertos === null))
-      setPlano(usuarioRes.data?.plano ?? "free")
+      // Plano de ACESSO: quem tem o Passe no prazo faz simulado como o Pro.
+      setPlano(planoDeAcesso(usuarioRes.data?.plano ?? "free", usuarioRes.data?.acesso_ate))
       setTrialUsed(usuarioRes.data?.trial_used ?? false)
       setLoadingHistorico(false)
     }
@@ -271,7 +273,18 @@ export default function SimuladosPage() {
           </div>
           <div className="shrink-0 self-center">
             {plano === "free" ? (
-              trialDisponivel ? (
+              passeAVenda() ? (
+                // Com o Passe à venda, ele é a oferta principal também aqui.
+                <Button
+                  size="lg"
+                  className="gap-2 text-base font-semibold px-6"
+                  asChild
+                >
+                  <Link href="/dashboard/assinar" onClick={() => marcarCta("passe")}>
+                    <Sparkles className="h-4 w-4" /> Ver o {PASSE_NOME}
+                  </Link>
+                </Button>
+              ) : trialDisponivel ? (
                 <Button
                   size="lg"
                   className="gap-2 text-base font-semibold px-6"

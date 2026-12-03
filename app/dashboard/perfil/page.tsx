@@ -15,7 +15,8 @@ import { whatsappSupportUrl } from "@/lib/support"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import Link from "next/link"
-import { PRECO_PRO } from "@/lib/planos"
+import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAtivo, planoDeAcesso } from "@/lib/planos"
+import { parseDbDate } from "@/lib/datas"
 import { getTrialState, isTrialEnabledClient, type TrialUser } from "@/lib/trial"
 import { fotoDoPerfil, iniciaisDoNome } from "@/lib/avatar"
 import { mensagemDeSenha } from "@/lib/auth-erros"
@@ -67,6 +68,8 @@ export default function PerfilPage() {
     trial_ends_at: null,
   })
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false)
+  // Fim do Passe 48º, quando o aluno comprou. O `plano` continua "free" para ele.
+  const [acessoAte, setAcessoAte] = useState<string | null>(null)
   // undefined = não deu para saber (a consulta falhou); null = não tem forma.
   const [forma, setForma] = useState<FormaDePagamento | null | undefined>(undefined)
   const [abrindoForma, setAbrindoForma] = useState(false)
@@ -93,7 +96,7 @@ export default function PerfilPage() {
         supabase.from("simulados").select("id", { count: "exact" }).eq("user_id", user.id).not("acertos", "is", null),
         supabase
           .from("users")
-          .select("plano, stripe_customer_id, trial_used, trial_ends_at, subscription_status, cancel_at_period_end")
+          .select("plano, stripe_customer_id, trial_used, trial_ends_at, subscription_status, cancel_at_period_end, acesso_ate")
           .eq("id", user.id)
           .single(),
         // Junto das outras: para quem está no grátis a rota responde sem ir à Stripe.
@@ -121,6 +124,7 @@ export default function PerfilPage() {
         trial_ends_at: row?.trial_ends_at ?? null,
       })
       setCancelAtPeriodEnd(row?.cancel_at_period_end ?? false)
+      setAcessoAte(row?.acesso_ate ?? null)
       setForma(formaAtual)
 
       setLoading(false)
@@ -344,6 +348,25 @@ export default function PerfilPage() {
             <CardContent>
               {(() => {
                 const trialState = getTrialState(trialUser, isTrialEnabledClient())
+                const passeAte = passeAtivo(acessoAte) ? dataPorExtenso(parseDbDate(acessoAte!)) : null
+
+                // Passe 48º: pagamento único, sem nada para gerenciar. Vem antes do
+                // teste porque comprar o Passe encerra o teste: se o perfil abrir
+                // no instante entre um e outro, o que vale já é o Passe.
+                if (passeAte && (plano === "free" || trialState.type === "in_trial")) {
+                  return (
+                    <div className="space-y-2 rounded-lg border border-primary bg-primary/5 p-4">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-lg font-semibold text-foreground">{PASSE_NOME}</span>
+                        <Badge className="bg-primary">Ativo</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Seu acesso é pelo Passe, com tudo liberado até {passeAte}. Pagamento único, sem
+                        renovação: depois disso, a conta volta ao plano grátis, sem cobrança.
+                      </p>
+                    </div>
+                  )
+                }
 
                 if (trialState.type === "in_trial") {
                   const fimDate = trialState.endsAt.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })
@@ -486,6 +509,11 @@ export default function PerfilPage() {
                         {forma && !semRenovacao && (
                           <p className="mt-1 text-sm text-muted-foreground">Pagamento: {descreverForma(forma)}</p>
                         )}
+                        {passeAte && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Você também tem o {PASSE_NOME}, com acesso até {passeAte}.
+                          </p>
+                        )}
                       </div>
                       {stripeCustomerId && (
                         <Button
@@ -514,7 +542,7 @@ export default function PerfilPage() {
                 )
               })()}
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                {plano === "free"
+                {planoDeAcesso(plano, acessoAte) === "free"
                   ? [["10/dia", "Questões"], ["—", "Simulados"], ["Básico", "Plano de estudos"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-muted-foreground">{v}</p>

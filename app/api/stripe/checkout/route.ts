@@ -6,6 +6,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { rateLimit } from "@/lib/rate-limit"
 import { isTrialEnabled, TRIAL_DAYS } from "@/lib/trial"
 import { APP_URL } from "@/lib/app-url"
+import { parseDbDate } from "@/lib/datas"
+import { PASSE_NOME, dataPorExtenso, passeAtivo } from "@/lib/planos"
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,9 +35,19 @@ export async function POST(req: NextRequest) {
 
     const { data: userData } = await supabaseAdmin
       .from("users")
-      .select("stripe_customer_id, email, plano, trial_used")
+      .select("stripe_customer_id, email, plano, trial_used, acesso_ate")
       .eq("id", user.id)
       .single()
+
+    // Quem tem o Passe no prazo já tem tudo o que o Pro dá. Assinar (ou testar)
+    // agora seria pagar duas vezes pelo mesmo período.
+    if (passeAtivo(userData?.acesso_ate)) {
+      const ate = dataPorExtenso(parseDbDate(userData!.acesso_ate!))
+      return NextResponse.json(
+        { error: `Você já tem o ${PASSE_NOME}, com acesso a tudo até ${ate}. Depois disso, o Pro fica disponível aqui.` },
+        { status: 400 },
+      )
+    }
 
     if (userData?.plano && userData.plano !== "free") {
       const planoLabel = userData.plano === "pro" ? "Pro" : "Aprovação"

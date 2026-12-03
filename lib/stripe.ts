@@ -1,6 +1,6 @@
 import Stripe from "stripe"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { PIX_TETO_PRO_CENTAVOS } from "@/lib/planos"
+import { PASSE_VENDA_ATE, PIX_TETO_PRO_CENTAVOS } from "@/lib/planos"
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-04-22.dahlia",
@@ -76,6 +76,29 @@ export const STRIPE_PRICES = {
   pro: process.env.STRIPE_PRICE_PRO?.trim() ?? "",
   aprovacao: process.env.STRIPE_PRICE_APROVACAO?.trim() ?? "",
 } as const
+
+/**
+ * Preço avulso (pagamento único) do Passe 48º. Fica fora de `STRIPE_PRICES`
+ * porque não é plano de assinatura: `planoFromPriceId` nunca pode reconhecê-lo.
+ */
+export const STRIPE_PRICE_PASSE = process.env.STRIPE_PRICE_PASSE?.trim() ?? ""
+
+/** Marca, no metadata da sessão e do pagamento, que a compra é o Passe. */
+export const PRODUTO_PASSE = "passe"
+
+/**
+ * `expires_at` da sessão de compra do Passe: vence no fim da venda, para
+ * ninguém pagar um Pix dias depois de o Passe sair de venda. A Stripe aceita de
+ * 30 min a 24 h a partir da criação, então quem abre a compra em cima da hora
+ * ainda tem meia hora para pagar, e o webhook libera mesmo depois do fim.
+ */
+export function expiracaoDaSessaoDoPasse(agora: number = Date.now()): number {
+  const agoraS = Math.floor(agora / 1000)
+  const minimo = agoraS + 31 * 60
+  const maximo = agoraS + 24 * 60 * 60 - 60
+  const fimDaVenda = Math.floor(PASSE_VENDA_ATE.getTime() / 1000)
+  return Math.min(maximo, Math.max(minimo, fimDaVenda))
+}
 
 export type Plano = "free" | "pro" | "aprovacao"
 

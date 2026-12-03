@@ -2,7 +2,7 @@ import { Resend } from "resend"
 import { logError, logWarning } from "@/lib/logger"
 import { APP_URL } from "@/lib/app-url"
 import { TZ_BRASIL } from "@/lib/datas"
-import { formatarBRL } from "@/lib/planos"
+import { PASSE_NOME, dataPorExtenso, formatarBRL } from "@/lib/planos"
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 const FROM = "AprovaOAB <oi@aprovaoab.app.br>"
@@ -288,6 +288,57 @@ export async function sendTesteTerminandoEmail(opts: {
     })
   } catch (err) {
     logError(err, { area: "email", phase: "send-teste-terminando" })
+    // Não propaga — webhook não deve falhar por causa de email
+  }
+}
+
+/**
+ * Confirmação do Passe 48º, quando o pagamento é confirmado. Quem estava no
+ * teste do Pro fica sabendo aqui que o teste acabou e que nada do Pro vai ser
+ * cobrado.
+ */
+export async function sendPasseLiberadoEmail(opts: {
+  toEmail: string
+  firstName: string | null
+  acessoAte: Date
+  testeEncerrado: boolean
+}): Promise<void> {
+  if (!resend) {
+    logWarning("RESEND_API_KEY não configurada, pulando email", {
+      area: "email",
+      phase: "send-passe-liberado",
+    })
+    return
+  }
+
+  const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+  const ate = dataPorExtenso(opts.acessoAte)
+
+  const paragrafos = [
+    `Pagamento confirmado. Você tem acesso a tudo até ${ate}: simulados completos com o relatório por matéria, questões sem limite e o plano que se ajusta aos seus erros.`,
+    ...(opts.testeEncerrado
+      ? ["Seu teste grátis do Pro foi encerrado, e nenhuma cobrança do Pro vai acontecer. Daqui até lá, o seu acesso é pelo Passe."]
+      : []),
+  ]
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: opts.toEmail,
+      subject: `Seu ${PASSE_NOME} está liberado`,
+      html: buildAvisoHtml({
+        titulo: `Seu ${PASSE_NOME} está liberado`,
+        corTitulo: "#1f2937",
+        greeting,
+        paragrafos,
+        destaque: null,
+        ctaUrl: `${APP_URL}/dashboard`,
+        ctaLabel: "Ir para o meu painel",
+        rodape: `O Passe não renova sozinho. Depois de ${ate}, sua conta volta ao plano grátis, sem cobrança, e todo o seu progresso fica salvo.`,
+      }),
+    })
+  } catch (err) {
+    logError(err, { area: "email", phase: "send-passe-liberado" })
     // Não propaga — webhook não deve falhar por causa de email
   }
 }

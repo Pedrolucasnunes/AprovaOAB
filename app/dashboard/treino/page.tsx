@@ -28,6 +28,7 @@ import { getClientUser } from "@/lib/auth-client"
 import { PAREDE_CTA_CLICADO, trackClient } from "@/lib/events-client"
 import { resumirSessao, type DiasNoTeto } from "@/lib/limite-diario"
 import { META_APROVACAO, classificarTaxa, taxaLabel, metaTextColor } from "@/lib/metrics"
+import { PASSE_NOME, passeAVenda } from "@/lib/planos"
 
 const treinoOptions = [
   { value: "5",  label: "5",  description: "Sessão focada (5-8 min)" },
@@ -692,13 +693,15 @@ function TreinoPageInner() {
                 Plano completo de 4 semanas?
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Ajuste automático e revisão dinâmica vêm com o Pro.
+                {passeAVenda()
+                  ? `Ajuste automático e revisão dinâmica vêm com o ${PASSE_NOME} e com o Pro.`
+                  : "Ajuste automático e revisão dinâmica vêm com o Pro."}
               </p>
               <Link
                 href="/dashboard/assinar"
                 className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                Conhecer o Pro
+                {passeAVenda() ? `Conhecer o ${PASSE_NOME}` : "Conhecer o Pro"}
               </Link>
             </div>
           </>

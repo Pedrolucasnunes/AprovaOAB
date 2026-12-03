@@ -8,6 +8,8 @@
 // Isto é a copy, não a cobrança. Quem cobra é a Stripe (`STRIPE_PRICE_PRO`);
 // se os dois divergirem, a Stripe está certa e este arquivo está desatualizado.
 
+import { TZ_BRASIL, parseDbDate } from "@/lib/datas"
+
 export const PRECO_PRO_CENTAVOS = 1900
 
 /** "R$ 19" quando não há centavos, "R$ 19,90" quando há. */
@@ -69,3 +71,116 @@ export const RECURSOS_PRO = [
   "Questões ilimitadas",
   "Revisão dos erros",
 ] as const
+
+// ---------------------------------------------------------------------------
+// Passe 48º: tudo o que o Pro dá, até uma data fixa, com um pagamento só.
+//
+// Não é assinatura: não renova, não tem forma de pagamento salva, e o `plano`
+// do aluno continua "free". Quem dá o acesso é `users.acesso_ate`, que o
+// webhook grava quando o pagamento é confirmado. O gatilho do limite diário no
+// banco lê a mesma coluna (migration 20261203). Quando a data passa, o acesso
+// acaba sozinho, sem cron e sem evento.
+// ---------------------------------------------------------------------------
+
+export const PASSE_NOME = "Passe 48º"
+
+/** O que a Stripe cobra é `STRIPE_PRICE_PASSE`; este é o valor exibido. */
+export const PRECO_PASSE_CENTAVOS = 5700
+export const PRECO_PASSE = formatarBRL(PRECO_PASSE_CENTAVOS)
+
+/**
+ * Fim da VENDA: 09/01/2027, 23:59:59 em Brasília. Depois disso o Passe some da
+ * landing, das paredes e da tela de assinatura, o Pro mensal volta a ser a
+ * oferta principal e a rota de compra recusa. Para estender ou encurtar a
+ * venda, mude só esta data (e faça o deploy): todas as telas e a rota leem
+ * daqui.
+ *
+ * A landing é pré-renderizada e se refaz de hora em hora (`revalidate` em
+ * app/page.tsx), então ela pode mostrar o Passe por até uma hora depois do
+ * fim. A rota de compra decide na hora e é quem vale.
+ */
+export const PASSE_VENDA_ATE = new Date("2027-01-09T23:59:59-03:00")
+
+/**
+ * Fim do ACESSO de quem comprou: 31/01/2027, 23:59:59 em Brasília. Vai para
+ * `users.acesso_ate` no pagamento; mudar esta data não mexe em quem já comprou.
+ */
+export const PASSE_ACESSO_ATE = new Date("2027-01-31T23:59:59-03:00")
+
+/** O Passe ainda está à venda? */
+export function passeAVenda(agora: Date = new Date()): boolean {
+  return agora.getTime() <= PASSE_VENDA_ATE.getTime()
+}
+
+/** `acesso_ate` do banco ainda no futuro. Nulo, vazio ou inválido não libera. */
+export function passeAtivo(acessoAte: string | null | undefined, agora: Date = new Date()): boolean {
+  if (!acessoAte) return false
+  const fim = parseDbDate(acessoAte).getTime()
+  return Number.isFinite(fim) && fim > agora.getTime()
+}
+
+/**
+ * O plano para decidir ACESSO: quem está com o Passe no prazo conta como Pro.
+ * É o que os gates usam (`requireUser`, as telas). Não serve para cobrança nem
+ * para mostrar o plano: para isso vale o `plano` do banco, e o Passe aparece
+ * pelo `acesso_ate`.
+ */
+export function planoDeAcesso<P extends "free" | "pro" | "aprovacao">(
+  plano: P | null | undefined,
+  acessoAte: string | null | undefined,
+  agora: Date = new Date(),
+): P | "pro" | "free" {
+  if (plano && plano !== "free") return plano
+  return passeAtivo(acessoAte, agora) ? "pro" : "free"
+}
+
+/**
+ * Onde o aluno está em relação ao Passe. Mesma regra na rota de compra (que
+ * decide) e na tela de assinatura (que só mostra):
+ *
+ * - `tem_passe`: já comprou, e o prazo não acabou;
+ * - `livre`: no grátis, pode comprar;
+ * - `em_teste`: no teste grátis do Pro, pode comprar. O teste é encerrado na
+ *   hora em que o pagamento do Passe é confirmado, para o Pro não cobrar depois;
+ * - `assinatura_acabando`: cancelou o Pro e o período pago está no fim, pode
+ *   comprar. A assinatura acaba sozinha, sem nova cobrança;
+ * - `assina`: assinatura que renova (ou em atraso, ou Pro dado à mão), não
+ *   pode: "você já tem acesso".
+ */
+export type SituacaoDoPasse = "tem_passe" | "livre" | "em_teste" | "assinatura_acabando" | "assina"
+
+export function situacaoDoPasse(
+  u: {
+    plano: string | null | undefined
+    subscription_status: string | null | undefined
+    cancel_at_period_end: boolean | null | undefined
+    acesso_ate: string | null | undefined
+  },
+  agora: Date = new Date(),
+): SituacaoDoPasse {
+  if (passeAtivo(u.acesso_ate, agora)) return "tem_passe"
+  if (!u.plano || u.plano === "free") return "livre"
+  if (u.subscription_status === "trialing") return "em_teste"
+  if (u.subscription_status === "active" && u.cancel_at_period_end) return "assinatura_acabando"
+  return "assina"
+}
+
+export function podeComprarPasse(situacao: SituacaoDoPasse): boolean {
+  return situacao === "livre" || situacao === "em_teste" || situacao === "assinatura_acabando"
+}
+
+/** "31 de janeiro de 2027", no fuso de Brasília. */
+export function dataPorExtenso(d: Date, comAno = true): string {
+  return d.toLocaleDateString("pt-BR", {
+    timeZone: TZ_BRASIL,
+    day: "numeric",
+    month: "long",
+    ...(comAno ? { year: "numeric" } : {}),
+  })
+}
+
+/** "31 de janeiro de 2027": até quando vai o acesso de quem comprar agora. */
+export const PASSE_ACESSO_ATE_TEXTO = dataPorExtenso(PASSE_ACESSO_ATE)
+
+/** "9 de janeiro": até quando dá para comprar. */
+export const PASSE_VENDA_ATE_TEXTO = dataPorExtenso(PASSE_VENDA_ATE, false)

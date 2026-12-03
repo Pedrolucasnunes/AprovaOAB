@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarDays, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PAREDE_CTA_CLICADO, trackClient } from "@/lib/events-client"
+import { PASSE_NOME, passeAVenda } from "@/lib/planos"
 import {
   estadoDaParede,
   frasePeriodo,
@@ -29,6 +30,10 @@ import {
 //
 // Preço não aparece aqui de propósito: ele muda, e a fonte única é
 // `lib/planos.ts`. Parede que cita valor é parede que envelhece errado.
+//
+// Enquanto o Passe 48º está à venda, ele é o CTA da oferta (no lugar do teste
+// grátis e do "plano completo"): é a oferta principal. A data do fim da venda
+// mora em `lib/planos.ts`, e depois dela a parede volta sozinha ao que era.
 
 export type OrigemParede =
   | "treino_modal"
@@ -38,7 +43,7 @@ export type OrigemParede =
   | "questoes_inline"
   | "simulado_hero"
 
-type Destino = "desempenho" | "calendario" | "trial" | "planos" | "questoes"
+type Destino = "desempenho" | "calendario" | "trial" | "planos" | "passe" | "questoes"
 
 export interface ParedeProps {
   /** Teto do dia, vindo do servidor (`app_config`) — nunca hardcoded na tela. */
@@ -50,6 +55,8 @@ export interface ParedeProps {
   sessao?: SessaoParede | null
   /** Top-1 da lista de risco, quando a tela tem. */
   materiaFraca?: string | null
+  /** Só para testar a regra com outra data; as telas não passam. */
+  agora?: Date
 }
 
 export interface ConteudoParede {
@@ -69,6 +76,9 @@ const ROTAS: Record<Destino, string> = {
   // devolvia ao painel: a parede vendia um upgrade que não abria. O destino
   // continua se chamando `planos` no evento para a métrica não quebrar.
   planos: "/dashboard/assinar",
+  // Mesma página: com o Passe à venda, ele é o primeiro dela. O destino
+  // próprio separa, no evento, quem clicou pelo Passe.
+  passe: "/dashboard/assinar",
   questoes: "/dashboard/questoes",
 }
 
@@ -82,6 +92,7 @@ export function conteudoDaParede({
   trialDisponivel,
   sessao,
   materiaFraca,
+  agora,
 }: ParedeProps): ConteudoParede {
   const estado = estadoDaParede(diasNoTeto.total)
 
@@ -108,9 +119,11 @@ export function conteudoDaParede({
     corpo: materiaFraca
       ? `Quem estuda nesse ritmo costuma querer mais de ${limite} por dia — e o seu ponto mais fraco hoje é ${materiaFraca}.`
       : `Quem estuda nesse ritmo costuma querer mais de ${limite} por dia.`,
-    cta: trialDisponivel
-      ? { label: "Testar Pro 7 dias grátis", href: ROTAS.trial, destino: "trial" }
-      : { label: "Ver o plano completo", href: ROTAS.planos, destino: "planos" },
+    cta: passeAVenda(agora)
+      ? { label: `Ver o ${PASSE_NOME}`, href: ROTAS.passe, destino: "passe" }
+      : trialDisponivel
+        ? { label: "Testar Pro 7 dias grátis", href: ROTAS.trial, destino: "trial" }
+        : { label: "Ver o plano completo", href: ROTAS.planos, destino: "planos" },
     alternativa: `Ou volta amanhã — as ${limite} do dia seguinte continuam suas.`,
   }
 }
@@ -219,6 +232,7 @@ const LABEL_SECUNDARIO: Record<Destino, string> = {
   calendario: "Ver meu calendário",
   trial: "Testar Pro 7 dias grátis",
   planos: "Ver o plano completo",
+  passe: `Ver o ${PASSE_NOME}`,
   questoes: "Ir para Questões avulsas",
 }
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
-import { stripe, assinaturaDaFatura, idDe } from "@/lib/stripe"
+import { stripe, assinaturaDaFatura, idDe, PRODUTO_PASSE } from "@/lib/stripe"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { sendPaymentFailedEmail, sendLastPaymentAttemptEmail } from "@/lib/email"
 import {
@@ -11,6 +11,7 @@ import {
   avisarPixAutomaticoCancelado,
 } from "@/lib/services/assinatura"
 import { salvarFormaDePagamento } from "@/lib/services/forma-de-pagamento"
+import { liberarPasse } from "@/lib/services/passe"
 import { logWarning } from "@/lib/logger"
 import Stripe from "stripe"
 
@@ -74,6 +75,8 @@ export async function POST(req: NextRequest) {
 
         if (session.mode === "subscription") {
           await ativarAssinaturaDoCheckout(session, event.id)
+        } else if (session.mode === "payment" && session.metadata?.produto === PRODUTO_PASSE) {
+          await liberarPasse(session, event.id)
         }
         break
       }

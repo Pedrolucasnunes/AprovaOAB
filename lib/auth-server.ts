@@ -4,6 +4,7 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { NextResponse } from "next/server"
 import { supabaseAdmin } from "./supabase-admin"
+import { planoDeAcesso } from "./planos"
 
 type AdminAuthResult =
   | { user: User; error: null }
@@ -40,6 +41,10 @@ async function buildServerClient() {
  * as rotas que precisavam dele faziam um segundo SELECT na mesma linha, o que
  * custava uma ida e volta inteira ao banco por requisição. Use este valor em vez
  * de reconsultar.
+ *
+ * É o plano de ACESSO: quem tem o Passe no prazo (`acesso_ate` no futuro) chega
+ * como "pro", porque é isso que os gates precisam saber. Para cobrança e para
+ * mostrar o plano, leia `users.plano` direto.
  */
 export async function requireUser(): Promise<UserAuthResult> {
   const supabase = await buildServerClient()
@@ -51,7 +56,7 @@ export async function requireUser(): Promise<UserAuthResult> {
 
   const { data: userData } = await supabaseAdmin
     .from("users")
-    .select("role, plano")
+    .select("role, plano, acesso_ate")
     .eq("id", user.id)
     .single()
 
@@ -59,7 +64,8 @@ export async function requireUser(): Promise<UserAuthResult> {
     return { user: null, supabase: null, plano: null, error: NextResponse.json({ error: "Conta bloqueada. Entre em contato com o suporte." }, { status: 403 }) }
   }
 
-  return { user, supabase, plano: (userData?.plano ?? "free") as Plano, error: null }
+  const plano = planoDeAcesso((userData?.plano ?? "free") as Plano, userData?.acesso_ate)
+  return { user, supabase, plano, error: null }
 }
 
 /** Verifica sessão ativa + exige role="admin". */

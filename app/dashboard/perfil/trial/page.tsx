@@ -12,7 +12,8 @@ import {
 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { getClientUser } from "@/lib/auth-client"
-import { PRECO_PRO } from "@/lib/planos"
+import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAtivo } from "@/lib/planos"
+import { parseDbDate } from "@/lib/datas"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -41,11 +42,17 @@ export default function TrialPage() {
 
       const { data } = await supabase
         .from("users")
-        .select("plano, trial_used, subscription_status")
+        .select("plano, trial_used, subscription_status, acesso_ate")
         .eq("id", user.id)
         .single()
 
-      if (data?.plano && data.plano !== "free") {
+      // Com o Passe no prazo o aluno já tem tudo; o teste viraria uma
+      // assinatura cobrando pelo mesmo período. A rota de checkout também recusa.
+      if (passeAtivo(data?.acesso_ate)) {
+        setBloqueio(
+          `Você já tem o ${PASSE_NOME}, com acesso a tudo até ${dataPorExtenso(parseDbDate(data!.acesso_ate))}.`,
+        )
+      } else if (data?.plano && data.plano !== "free") {
         setBloqueio("Você já tem um plano ativo.")
       } else if (data?.trial_used) {
         setBloqueio("Você já utilizou seu período de trial.")

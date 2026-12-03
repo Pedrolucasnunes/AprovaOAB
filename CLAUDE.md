@@ -62,6 +62,8 @@ if (error) return error
 
 **`requireUser()` devolve `plano`** porque ele sai da mesma linha de `users` que o `role`. As rotas que precisavam dele (`/api/treino`, `/api/simulados/gerar`, `/api/simulados/resposta`) faziam um segundo `SELECT` na linha que o guard acabara de ler — uma ida e volta inteira ao banco por requisição, na rota que roda a cada questão respondida.
 
+**O `plano` do guard é o plano de ACESSO, não o do banco:** quem tem o Passe 48º no prazo chega como `"pro"` (`planoDeAcesso`, `lib/planos.ts`). É o que os gates precisam, e por isso nenhuma rota com gate precisou mudar para o Passe. Para cobrança e para mostrar o plano, leia `users.plano` direto.
+
 ### Tabela `users` (Supabase)
 
 Campos relevantes além do Auth padrão:
@@ -69,6 +71,7 @@ Campos relevantes além do Auth padrão:
 - `plano`: `"free"` | `"pro"` | `"aprovacao"`
 - `stripe_customer_id`: string | null
 - `stripe_subscription_id`: string | null
+- `acesso_ate`: timestamptz | null, o fim do acesso de quem comprou o Passe 48º (ver "Passe 48º"). Também só o webhook escreve
 
 O campo `plano` é atualizado **exclusivamente pelo webhook do Stripe** (`/api/stripe/webhook`), nunca diretamente pelo cliente.
 
@@ -88,8 +91,9 @@ As colunas `timestamp` do schema público (`question_attempts`, `simulados`, `us
 - Eventos tratados (os oito têm que estar habilitados no endpoint, no painel): `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.payment_failed`, `mandate.updated`
 - `lib/stripe.ts` exporta instância singleton do cliente Stripe
 
-Planos live:
-- Pro: `STRIPE_PRICE_PRO` (R$ 19/mês) — **único plano pago vendável**
+Produtos live:
+- Pro: `STRIPE_PRICE_PRO` (R$ 19/mês), a única assinatura vendável
+- Passe 48º: `STRIPE_PRICE_PASSE`, pagamento único, vendido só até `PASSE_VENDA_ATE` (ver "Passe 48º")
 
 **O preço exibido sai de `lib/planos.ts`, não de string solta.** Estava escrito à mão em quatro arquivos (vitrine, FAQ, tela do trial, perfil). `PRECO_PRO_ANTERIOR` e `PROMOCAO_ATE` são `null`: o R$ 29 riscado **nunca foi cobrado de ninguém**, então exibi-lo como preço anterior era âncora inventada, e "promocional de lançamento" sem data era promessa que não dava pra cobrar. Se houver aumento real, os dois voltam juntos — o valor antigo e o prazo.
 
@@ -123,6 +127,50 @@ Tudo nesta seção foi **medido** na área restrita de teste da Stripe (dez/2026
 **Trial:** começa sem forma de pagamento (`payment_method_collection: "if_required"`). Sem forma no fim, a Stripe cancela (`missing_payment_method: "cancel"`, motivo `cancellation_requested`, então sem o e-mail de fim de acesso). O lembrete sai no `trial_will_end`, 3 dias antes do fim.
 
 **Teste de cobrança é só com chave `sk_test_`.** O `.env.development.local` é permanente: mantém o `npm run dev` longe da Stripe de produção, e o `npm run build` não o lê. `NEXT_PUBLIC_APP_URL` não pode ficar vazia nele, porque `app/layout.tsx` faz `new URL()` com ela.
+
+### Passe 48º (pagamento único)
+
+Tudo o que o Pro dá, até uma data fixa, com um pagamento só: Checkout `mode: "payment"`, com Pix ou cartão. Não é assinatura: não renova, não guarda forma de pagamento, e o `plano` do aluno continua `"free"`.
+
+**Quem dá o acesso é `users.acesso_ate`**, gravado pelo webhook quando o pagamento confirma. Quando a data passa, o acesso acaba sozinho, sem cron nem evento. Três lugares leem a coluna, e os três têm que concordar:
+- `requireUser()`, que devolve o plano de acesso (ver "Autenticação nas rotas API"). Dele saem os gates das rotas e o `plano` do `/api/dashboard`, que as telas de questões, treino e o painel usam.
+- O gatilho `enforce_free_daily_limit`, que também libera `acesso_ate > now()` (`supabase/migrations/20261203_passe_acesso_ate.sql`). Sem isso a rota liberaria e o banco recusaria a 11ª resposta do dia.
+- As telas que leem `users` direto (simulados, perfil, assinar, trial), que selecionam `acesso_ate` e passam por `planoDeAcesso` ou `passeAtivo`.
+
+**A migration vai ANTES do deploy.** `requireUser()` seleciona `acesso_ate`: sem a coluna o `select` falha, a linha volta nula, e o guard deixa passar conta bloqueada e trata todo Pro como free. Aplicar antes é seguro, porque ninguém tem `acesso_ate` ainda. O teste do gatilho (uma transação que se desfaz sozinha) e o SQL para desfazer estão em `supabase/diagnostics/passe_acesso_ate_*.sql`.
+
+**Duas datas em `lib/planos.ts`, com papéis diferentes:**
+- `PASSE_VENDA_ATE`, o fim da VENDA. É o único lugar a mudar para estender ou encurtar a venda (com deploy): a landing, as paredes, a tela de assinatura e a rota de compra leem dali. Depois dela o Passe some e o Pro mensal volta a ser a oferta principal. A landing se refaz de hora em hora (ISR), então pode mostrar o Passe por até uma hora a mais; quem vale é a rota, que recusa na hora. A tela de simulados é pré-renderizada no build: depois do fim, até o próximo deploy, ela pode pintar o Passe e se corrigir na hidratação.
+- `PASSE_ACESSO_ATE`, o fim do ACESSO, gravado em cada aluno no pagamento. Mudá-la não mexe em quem já comprou.
+
+**Quem pode comprar** sai de `situacaoDoPasse`, a mesma regra na rota (que decide) e na tela (que só mostra):
+
+| Situação | Quem | Compra? |
+|---|---|---|
+| `tem_passe` | Passe no prazo | não |
+| `livre` | grátis | sim |
+| `em_teste` | no teste do Pro | sim, e o teste é encerrado quando o pagamento confirma |
+| `assinatura_acabando` | Pro cancelado, no fim do período pago | sim; a assinatura acaba sozinha |
+| `assina` | Pro que renova, em atraso ou dado à mão | não ("você já tem acesso") |
+
+No sentido contrário, quem tem o Passe não abre teste nem assinatura do Pro (`/api/stripe/checkout` recusa).
+
+**A compra (`/api/stripe/passe`):**
+- `metadata.produto = "passe"` na sessão e no pagamento. É por ele que o webhook separa o Passe de qualquer outro pagamento avulso.
+- `expires_at` vence no fim da venda, dentro dos limites da Stripe (de 30 min a 24 h): ninguém paga um Pix dias depois de a venda acabar, e quem abre a compra em cima da hora ainda tem meia hora.
+- Antes de abrir uma sessão, expira as do Passe que o aluno deixou abertas. Sem isso, quem gera um Pix, fecha a aba e volta teria dois códigos pagáveis no app do banco.
+- Sem `payment_method_types`, como no Pro: aparecem as formas ligadas no painel.
+
+**O webhook só libera com o pagamento confirmado** (`checkout.session.completed` fora do `unpaid`, ou `async_payment_succeeded`). Em `liberarPasse` (`lib/services/passe.ts`), a ordem é o que torna a repetição segura:
+1. grava `acesso_ate` como o maior entre o atual e `PASSE_ACESSO_ATE`, o que é idempotente;
+2. se havia teste do Pro, cancela a assinatura na hora e sincroniza a linha. O motivo fica `cancellation_requested`, então não sai o e-mail de fim de acesso;
+3. manda a confirmação (`sendPasseLiberadoEmail`), que nunca lança.
+
+Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só gera um aviso (`logWarning`) para conferir o estorno. Nada é estornado sozinho.
+
+**Estorno é manual:** reembolsar na Stripe e limpar o `acesso_ate` do aluno. O arrependimento em 7 dias (CDC, art. 49) cai aqui.
+
+**Durante a venda, a oferta das paredes é o Passe**, não o teste: o CTA do estado `recorrente` vira "Ver o Passe 48º", com `destino: "passe"` no `parede_cta_clicado`. A parede continua sem preço.
 
 ### Cobrança recusada — a régua de avisos
 
@@ -163,19 +211,19 @@ O link é uma URL assinada por HMAC-SHA256 (`lib/email-optout.ts`, `EMAIL_UNSUBS
 
 ### Regras de negócio por plano
 
-| Funcionalidade | Free | Pro |
+| Funcionalidade | Free | Pro e Passe 48º |
 |---|---|---|
 | Questões (treino avulso) | 10/dia | Ilimitado |
 | Treino inteligente | ✅ | ✅ |
 | Simulados completos (80 questões) | ❌ | ✅ |
 
-(Internamente o gate é sempre `plano === "free"` vs. pago; um eventual `"aprovacao"` legado se comporta como Pro.)
+(Internamente o gate é sempre `plano === "free"` vs. pago, sobre o plano de ACESSO do `requireUser()`: o Passe no prazo conta como Pro, e um eventual `"aprovacao"` legado também.)
 
 **Onde o gate está no código:**
 - Limite diário free: verificado em `app/api/simulados/resposta/route.ts` (não em `/api/questions`) e em `/api/treino`. Conta registros em `question_attempts` de hoje. Retorna `{ error, limiteDiario: true }` com status 403 ao atingir o teto. Essa rota também grava `time_spent_ms` nas respostas de treino (as telas de Treino e de Questões medem com `performance.now()`); o ramo de simulado ignora o campo, porque `simulado_respostas` não tem a coluna.
 - **O valor do teto sai de `app_config.limites.freeDailyLimit` (`getLimitesConfig`), nunca de constante.** É a mesma fonte que o trigger `enforce_free_daily_limit` lê no banco. `lib/check-daily-limit.ts` separa I/O de decisão pelo mesmo motivo do placar: `contarQuestoesHoje` (consulta, retorna `null` pra quem não é free) e `avaliarLimite` (pura). Elas existem separadas porque a config e a contagem têm que ir no **mesmo `Promise.all`** — buscar as duas em sequência em `/api/simulados/resposta` seria uma ida ao banco a mais em toda questão respondida.
 - `carregarDiasNoTeto` **só pode ser chamada dentro do ramo do 403**. É consulta extra; no caminho de sucesso vira custo por resposta. Quem já tem `question_attempts` em memória (o `/api/dashboard`) usa `contarDiasNoTeto` direto, sem I/O.
-- Simulados: gate em `app/api/simulados/gerar/route.ts` — verifica `users.plano === "free"` e retorna 403 com `{ upgrade: true }`. Na prática o free **não chega nesse 403**: a tela troca o botão por trial/assinar, então o 403 é backstop pra plano trocado no meio da sessão.
+- Simulados: gate em `app/api/simulados/gerar/route.ts` — verifica o `plano` do guard (`=== "free"`) e retorna 403 com `{ upgrade: true }`. Na prática o free **não chega nesse 403**: a tela troca o botão por trial/assinar, então o 403 é backstop pra plano trocado no meio da sessão.
 
 ### A parede do limite diário
 
@@ -186,6 +234,7 @@ Dois estados, definidos em `lib/limite-diario.ts` (também puro): `habito` (< `D
 - A frequência vem de `diasNoTeto` (`question_attempts`, retroativo), **não** do evento `limite_diario_atingido` — o evento só existe desde 28/jul e classificaria como "primeira vez" quem já batia no teto antes disso. O evento mede o que a tabela não consegue: intenção **recusada**.
 - `frasePeriodo` só diz "essa semana" quando `ultimos7` sustenta.
 - **A parede não cita preço** de propósito: o valor muda, e assim ela não envelhece errado.
+- Enquanto `passeAVenda()`, a oferta do `recorrente` é o Passe 48º (`destino: "passe"`), não o teste. Depois do fim da venda volta ao teste ou aos planos, sem mudar código (ver "Passe 48º").
 - `sessao` (o "10 questões de X — 3 certas") só é passado pelo **treino**, que é sessão fechada. O banco de questões pagina, e resumir a página atual diria "3 questões" pra quem respondeu 10 hoje.
 - O resumo conta respostas **salvas**, não tentadas: o 403 chega na resposta seguinte ao teto, então contar tentativas faria a parede dizer 11 de 10.
 
@@ -340,7 +389,7 @@ Onde cada um emite:
 | `diagnostico_lembrete_pedido` / `_enviado` | `/api/diagnostico/lembrete` e o cron | `modulo` |
 | `treino_iniciado` | `/api/treino` (2 saídas de sucesso) | `quantidade` vs `servidas`, `risco`, `geral`, **`origem`** |
 | `limite_diario_atingido` | `/api/treino` (2×) e `/api/simulados/resposta` | **`motivo`**: `teto` ou `treino_maior_que_restante`; `estado`, `dias_no_teto` |
-| `parede_cta_clicado` | as telas, via `POST /api/eventos` | `estado`, `origem`, `destino`, `dias_no_teto` |
+| `parede_cta_clicado` | as telas, via `POST /api/eventos` | `estado`, `origem`, `destino` (`passe` durante a venda do Passe), `dias_no_teto` |
 | `admin_acesso_negado` | `proxy.ts`, gravado direto sem `track()` | `path` |
 
 `parede_cta_clicado` é o **único** evento que nasce no cliente — o clique acontece antes de qualquer requisição. Por isso existe `lib/events-client.ts` (client-safe, sem `supabaseAdmin`) e a rota `/api/eventos`, que aceita **só** os nomes de `EVENTOS_DO_CLIENTE`: endpoint de escrita com nome livre deixaria qualquer usuário logado inventar métrica no painel. `lib/analytics.ts` (dataLayer do GTM) não serve pra isso — manda pro GA4, e a análise do produto sai do `/admin/metricas`, que lê `user_events`.
@@ -420,8 +469,11 @@ STRIPE_SECRET_KEY
 STRIPE_WEBHOOK_SECRET
 STRIPE_PRICE_PRO
 STRIPE_PRICE_APROVACAO
+STRIPE_PRICE_PASSE
 EMAIL_UNSUBSCRIBE_SECRET
 ```
+
+Sem `STRIPE_PRICE_PASSE`, a compra do Passe responde 500 e avisa o Sentry; o resto do app segue normal.
 
 Valores ficam em `.env.local` (ignorado pelo git via `.gitignore`). Em produção, estão no painel do Vercel.
 

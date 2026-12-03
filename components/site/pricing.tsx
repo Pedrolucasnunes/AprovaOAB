@@ -5,7 +5,16 @@ import { Check } from "lucide-react";
 import { CtaButton } from "@/components/site/cta-button";
 import { Reveal } from "@/components/site/reveal";
 import { SectionHeading } from "@/components/site/section-heading";
-import { PRECO_PRO, PRECO_PRO_ANTERIOR, PROMOCAO_ATE, RECURSOS_PRO } from "@/lib/planos";
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  PRECO_PASSE,
+  PRECO_PRO,
+  PRECO_PRO_ANTERIOR,
+  PROMOCAO_ATE,
+  RECURSOS_PRO,
+} from "@/lib/planos";
 import { cn } from "@/lib/utils";
 
 type Plan = {
@@ -23,44 +32,77 @@ type Plan = {
   featured?: boolean;
 };
 
-const PLANS: Plan[] = [
-  {
-    name: "Grátis",
-    price: "R$ 0",
-    period: "/pra sempre",
-    description: "Pra descobrir onde você está fraco e treinar todo dia.",
-    features: [
-      // "por matéria" prometia cobertura que o produto não entrega: o Módulo 1
-      // são 8 matérias, não todas as da 1ª fase. Mesma frase que o dashboard e
-      // o onboarding já usam.
-      "Diagnóstico das 8 matérias mais pesadas",
-      "Plano de estudos básico",
-      "10 questões por dia",
-    ],
-    cta: "Começar grátis",
-  },
-  {
-    name: "Pro",
-    badge: { label: "Recomendado", tone: "primary" },
-    price: PRECO_PRO,
-    // `oldPrice` e `note` saem de lib/planos.ts, e hoje os dois são null: o
-    // R$ 29 riscado nunca foi cobrado de ninguém (âncora inventada) e
-    // "promocional de lançamento" não tinha data de fim.
-    oldPrice: PRECO_PRO_ANTERIOR ?? undefined,
-    period: "/mês",
-    note: PROMOCAO_ATE ? `Preço promocional até ${PROMOCAO_ATE}` : undefined,
-    description: "Pra saber se você passaria hoje, e fechar o que falta até a prova.",
-    // A ordem é deliberada e o porquê está em `RECURSOS_PRO` (lib/planos.ts).
-    features: [...RECURSOS_PRO, "Tudo do Grátis"],
-    cta: "Assinar o Pro",
-    // Quem já tem conta não pode cair no cadastro: o proxy manda o logado com
-    // `?plano=` para /dashboard/assinar. Até dez/2026 este botão ia para
-    // /cadastro puro, o proxy devolvia o logado ao painel, e nenhum aluno com
-    // conta conseguia assinar a partir daqui.
-    href: "/cadastro?plano=pro",
-    featured: true,
-  },
-];
+const GRATIS: Plan = {
+  name: "Grátis",
+  price: "R$ 0",
+  period: "/pra sempre",
+  description: "Pra descobrir onde você está fraco e treinar todo dia.",
+  features: [
+    // "por matéria" prometia cobertura que o produto não entrega: o Módulo 1
+    // são 8 matérias, não todas as da 1ª fase. Mesma frase que o dashboard e
+    // o onboarding já usam.
+    "Diagnóstico das 8 matérias mais pesadas",
+    "Plano de estudos básico",
+    "10 questões por dia",
+  ],
+  cta: "Começar grátis",
+};
+
+const PRO: Plan = {
+  name: "Pro",
+  badge: { label: "Recomendado", tone: "primary" },
+  price: PRECO_PRO,
+  // `oldPrice` e `note` saem de lib/planos.ts, e hoje os dois são null: o
+  // R$ 29 riscado nunca foi cobrado de ninguém (âncora inventada) e
+  // "promocional de lançamento" não tinha data de fim.
+  oldPrice: PRECO_PRO_ANTERIOR ?? undefined,
+  period: "/mês",
+  note: PROMOCAO_ATE ? `Preço promocional até ${PROMOCAO_ATE}` : undefined,
+  description: "Pra saber se você passaria hoje, e fechar o que falta até a prova.",
+  // A ordem é deliberada e o porquê está em `RECURSOS_PRO` (lib/planos.ts).
+  features: [...RECURSOS_PRO, "Tudo do Grátis"],
+  cta: "Assinar o Pro",
+  // Quem já tem conta não pode cair no cadastro: o proxy manda o logado com
+  // `?plano=` para /dashboard/assinar. Até dez/2026 este botão ia para
+  // /cadastro puro, o proxy devolvia o logado ao painel, e nenhum aluno com
+  // conta conseguia assinar a partir daqui.
+  href: "/cadastro?plano=pro",
+  featured: true,
+};
+
+/**
+ * Enquanto o Passe 48º está à venda, ele vem primeiro e com o destaque, o Pro
+ * mensal vira a segunda opção e o Grátis fecha a fila. A data do fim da venda
+ * mora em `lib/planos.ts`; a página decide no servidor e passa `passeAVenda`.
+ */
+const PASSE: Plan = {
+  name: PASSE_NOME,
+  badge: { label: "Recomendado", tone: "primary" },
+  price: PRECO_PASSE,
+  period: "pagamento único",
+  note: `À venda até ${PASSE_VENDA_ATE_TEXTO}`,
+  description: `Tudo do Pro até ${PASSE_ACESSO_ATE_TEXTO}, pagando uma vez só. Sem assinatura e sem renovação.`,
+  features: [...RECURSOS_PRO, "Tudo do Grátis"],
+  cta: "Comprar o Passe",
+  // O proxy manda quem já tem conta, com `?plano=`, para /dashboard/assinar,
+  // onde o Passe é o primeiro.
+  href: "/cadastro?plano=passe",
+  featured: true,
+};
+
+function planosDaVitrine(passeAVenda: boolean): Plan[] {
+  if (!passeAVenda) return [GRATIS, PRO];
+  return [
+    PASSE,
+    {
+      ...PRO,
+      badge: undefined,
+      featured: false,
+      description: "Prefere pagar por mês? O mesmo acesso, sem data para acabar e sem fidelidade.",
+    },
+    GRATIS,
+  ];
+}
 
 function PlanCard({ plan }: { plan: Plan }) {
   return (
@@ -135,7 +177,10 @@ function PlanCard({ plan }: { plan: Plan }) {
   );
 }
 
-export function Pricing() {
+export function Pricing({ passeAVenda }: { passeAVenda: boolean }) {
+  const planos = planosDaVitrine(passeAVenda);
+  const tres = planos.length === 3;
+
   return (
     <section id="planos" className="scroll-mt-20 bg-night py-24 sm:py-28">
       <div className="container-page">
@@ -144,18 +189,36 @@ export function Pricing() {
             dark
             center
             eyebrow="04 · Planos"
-            title="Comece grátis. Evolua quando fizer sentido."
-            lead="O plano grátis existe de verdade, e o Pro você cancela quando quiser, direto na plataforma."
+            title={
+              passeAVenda
+                ? `Tudo liberado até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.`
+                : "Comece grátis. Evolua quando fizer sentido."
+            }
+            lead={
+              passeAVenda
+                ? "O Passe não renova sozinho. Se preferir pagar por mês, o Pro você cancela quando quiser, e o plano grátis existe de verdade."
+                : "O plano grátis existe de verdade, e o Pro você cancela quando quiser, direto na plataforma."
+            }
           />
         </Reveal>
 
-        <div className="mx-auto mt-16 grid max-w-3xl items-stretch gap-6 lg:grid-cols-2 lg:gap-8">
-          {PLANS.map((plan, i) => (
+        <div
+          className={cn(
+            "mx-auto mt-16 grid items-stretch gap-6 lg:gap-8",
+            tres ? "max-w-5xl lg:grid-cols-3" : "max-w-3xl lg:grid-cols-2"
+          )}
+        >
+          {planos.map((plan, i) => (
             <Reveal key={plan.name} delay={i * 0.07} className="h-full">
               <div
                 className={cn(
                   "p3d-entra h-full",
-                  i === 0 ? "p3d-esq" : "p3d-dir p3d-fundo"
+                  // Leque em direção ao centro; com três, o do meio vem de frente.
+                  i === 0
+                    ? "p3d-esq"
+                    : tres && i === 1
+                      ? "p3d-fundo"
+                      : "p3d-dir p3d-fundo"
                 )}
               >
                 <PlanCard plan={plan} />
@@ -165,7 +228,9 @@ export function Pricing() {
         </div>
 
         <p className="mt-12 text-center font-mono text-xs text-night-muted">
-          Preços em reais · sem fidelidade · cancele quando quiser
+          {passeAVenda
+            ? "Preços em reais · Passe sem renovação · Pro sem fidelidade"
+            : "Preços em reais · sem fidelidade · cancele quando quiser"}
         </p>
       </div>
     </section>

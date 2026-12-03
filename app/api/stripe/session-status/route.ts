@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 import Stripe from "stripe"
-import { stripe } from "@/lib/stripe"
+import { stripe, PRODUTO_PASSE } from "@/lib/stripe"
 import { requireUser } from "@/lib/auth-server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { passeAtivo } from "@/lib/planos"
 
 /**
  * O que a tela /assinar/sucesso mostra. O nome é o estado, não o evento:
@@ -18,6 +19,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
  */
 export type EstadoDaSessao = "confirmado" | "aguardando_webhook" | "pix_pendente" | "nao_concluido"
 
+export type ProdutoDaSessao = "pro" | "passe"
+
 export async function GET(req: NextRequest) {
   try {
     const { user, error } = await requireUser()
@@ -30,7 +33,7 @@ export async function GET(req: NextRequest) {
 
     const { data: userData } = await supabaseAdmin
       .from("users")
-      .select("stripe_customer_id, plano, subscription_status, trial_ends_at")
+      .select("stripe_customer_id, plano, subscription_status, trial_ends_at, acesso_ate")
       .eq("id", user.id)
       .single()
 
@@ -56,8 +59,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Sessão não pertence ao usuário" }, { status: 403 })
     }
 
+    // A mesma tela confirma o Pro (assinatura ou teste) e o Passe (pagamento
+    // único). O produto vai em toda resposta para os textos de espera dizerem
+    // o que está sendo liberado.
+    const produto: ProdutoDaSessao =
+      session.mode === "payment" && session.metadata?.produto === PRODUTO_PASSE ? "passe" : "pro"
+
     const responder = (estado: EstadoDaSessao, extra: Record<string, unknown> = {}) =>
-      NextResponse.json({ estado, ...extra })
+      NextResponse.json({ estado, produto, ...extra })
 
     if (session.status !== "complete") return responder("nao_concluido")
 
@@ -67,6 +76,14 @@ export async function GET(req: NextRequest) {
     const aceito =
       session.payment_status === "paid" || session.payment_status === "no_payment_required"
     if (!aceito) return responder("pix_pendente")
+
+    // O Passe não mexe no `plano`: o sinal de que o webhook passou é o prazo
+    // gravado. Quem estava no teste do Pro ainda tem `plano = "pro"` nesse
+    // instante, então olhar o plano confirmaria cedo demais.
+    if (produto === "passe") {
+      if (!passeAtivo(userData.acesso_ate)) return responder("aguardando_webhook")
+      return responder("confirmado", { acessoAte: userData.acesso_ate })
+    }
 
     const plano = userData.plano ?? "free"
     if (plano === "free") return responder("aguardando_webhook")

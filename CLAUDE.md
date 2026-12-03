@@ -237,6 +237,8 @@ Google:   signInWithOAuth → /auth/callback → verifica onboarding_completed �
 Senha:    /recuperar-senha → e-mail → /auth/confirm (token_hash) → /recuperar-senha/nova-senha
 ```
 
+**O `?redirect=` do login só vale como caminho do próprio site** (`caminhoInterno`, `lib/destino-apos-entrar.ts`). O proxy o preenche com a página que a pessoa tentou abrir antes de entrar; ele ia cru para `window.location.href`, o que aceitava qualquer endereço, inclusive de outro site. A checagem compara a origem do endereço já resolvido, não o texto, e recusa o caminho que, resolvido, começa com `//`.
+
 **O tamanho do código é configuração do painel ("Email OTP Length"), não do site.** `components/auth/campo-codigo.tsx` é o único campo de código (cadastro, login de conta pendente e o modal de reenvio) e tem 8 casas com mínimo de 6: aceita os dois tamanhos, porque código já enviado continua valendo depois de o painel mudar. Mexer no tamanho é sempre na ordem deploy → painel.
 
 **Os modelos de e-mail do Auth também moram no painel**, com cópia em `supabase/templates/` (o `LEIAME.md` de lá diz qual é qual). O de troca de senha leva ao `/auth/confirm` no nosso domínio, em vez do `supabase.co`: link para domínio diferente do remetente é sinal clássico de golpe. Nenhum modelo usa `{{ .Data.* }}`, porque o nome do cadastro é texto livre e o e-mail vai para qualquer endereço digitado.

@@ -57,9 +57,9 @@ export async function GET(req: NextRequest) {
       await marcarTurma(user.id, cookieStore.get(TURMA_COOKIE)?.value)
     }
 
-    // Quem veio do "Comprar o Passe" da landing vai direto à tela do Passe; o
-    // onboarding fica para depois da compra. O cookie vale uma entrada só
-    // (ver lib/destino-apos-entrar.ts).
+    // Quem veio do "Comprar o Passe" ou do "Assinar o Pro" da landing vai direto
+    // à tela de assinatura; o onboarding fica para depois da compra. O cookie
+    // vale uma entrada só (ver lib/destino-apos-entrar.ts).
     const intencao = cookieStore.get(INTENCAO_COOKIE)?.value
     if (user && intencao !== undefined) {
       cookieStore.set(INTENCAO_COOKIE, "", { path: "/", maxAge: 0 })

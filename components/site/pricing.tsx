@@ -65,7 +65,8 @@ const PRO: Plan = {
   // Quem já tem conta não pode cair no cadastro: o proxy manda o logado com
   // `?plano=` para /dashboard/assinar. Até dez/2026 este botão ia para
   // /cadastro puro, o proxy devolvia o logado ao painel, e nenhum aluno com
-  // conta conseguia assinar a partir daqui.
+  // conta conseguia assinar a partir daqui. Sem conta, a pessoa se cadastra
+  // (ou entra) e cai na mesma tela: ver lib/destino-apos-entrar.ts.
   href: "/cadastro?plano=pro",
   featured: true,
 };

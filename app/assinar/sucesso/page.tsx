@@ -103,8 +103,8 @@ function SuccessContent() {
   const [testeAte, setTesteAte] = useState<string | null>(null)
   const [produto, setProduto] = useState<Produto>("pro")
   const [acessoAte, setAcessoAte] = useState<string | null>(null)
-  // Quem comprou o Passe logo depois de criar a conta pulou o onboarding; ele
-  // abre no painel, depois da compra.
+  // Quem comprou o Passe ou assinou o Pro logo depois de criar a conta pulou o
+  // onboarding; ele abre no painel, depois da compra.
   const [onboardingPendente, setOnboardingPendente] = useState(false)
   const attemptsRef = useRef(0)
   const pixAttemptsRef = useRef(0)
@@ -160,6 +160,7 @@ function SuccessContent() {
         if (data.estado === "confirmado" && (data.plano === "pro" || data.plano === "aprovacao")) {
           setPlano(data.plano)
           setTesteAte(typeof data.testeAte === "string" ? data.testeAte : null)
+          setOnboardingPendente(data.onboardingPendente === true)
           setStatus("confirmed")
           return
         }
@@ -302,7 +303,7 @@ function SuccessContent() {
             )}
             <div className="flex flex-col gap-2 pt-2">
               <Button asChild className="w-full gap-2">
-                <Link href="/dashboard">
+                <Link href={onboardingPendente ? "/dashboard?onboarding=true" : "/dashboard"}>
                   Ir pro meu painel
                   <ArrowRight className="h-4 w-4" />
                 </Link>

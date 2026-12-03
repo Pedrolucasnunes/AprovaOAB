@@ -173,11 +173,11 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 
 **Durante a venda, a oferta das paredes é o Passe**, não o teste: o CTA do estado `recorrente` vira "Ver o Passe 48º", com `destino: "passe"` no `parede_cta_clicado`. A parede continua sem preço.
 
-**Quem clica em "Comprar o Passe" sem estar logado cai, depois de entrar, direto na tela do Passe** (`/dashboard/assinar`), sem o onboarding no meio. Vale para conta nova e para quem já tinha conta e entra pelo login ou pelo Google.
-- O `?plano=passe` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro. Outro `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
+**Quem clica em "Comprar o Passe" ou em "Assinar o Pro" sem estar logado cai, depois de entrar, direto na tela de assinatura** (`/dashboard/assinar`), sem o onboarding no meio. Vale para conta nova e para quem já tinha conta e entra pelo login ou pelo Google.
+- O `?plano=passe` ou `?plano=pro` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro. Outro valor de `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
 - Cookie, e não a query, porque o retorno do Google vem do Supabase: a query do `redirectTo` só chega ao `/auth/callback` se a lista de endereços do painel (Authentication → URL Configuration) deixar, e o painel muda sem deploy. O cadastro por e-mail também troca de tela duas vezes (código, depois login).
-- O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`.
-- Depois de `PASSE_VENDA_ATE` a intenção não leva a lugar nenhum e a entrada segue o caminho normal.
+- O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe ou o Pro confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`. O modal do onboarding só abre com esse parâmetro.
+- Depois de `PASSE_VENDA_ATE` o `passe` não leva a lugar nenhum e a entrada segue o caminho normal; o `pro` continua levando à tela de assinatura.
 
 ### Cobrança recusada — a régua de avisos
 
@@ -322,7 +322,7 @@ Google:   signInWithOAuth → /auth/callback → verifica onboarding_completed �
 Senha:    /recuperar-senha → e-mail → /auth/confirm (token_hash) → /recuperar-senha/nova-senha
 ```
 
-**Para onde vai quem acabou de entrar sai de um lugar só: `lib/destino-apos-entrar.ts`.** `destinoAposEntrar` serve às três saídas do navegador (login com senha, código de conta pendente no login e o modal de reenvio), e `/auth/callback` aplica a mesma regra no Google. A ordem é a página que o proxy guardou em `?redirect=`, depois a compra pendente do Passe (ver "Passe 48º"), depois o painel, com o onboarding para quem ainda não fez.
+**Para onde vai quem acabou de entrar sai de um lugar só: `lib/destino-apos-entrar.ts`.** `destinoAposEntrar` serve às três saídas do navegador (login com senha, código de conta pendente no login e o modal de reenvio), e `/auth/callback` aplica a mesma regra no Google. A ordem é a página que o proxy guardou em `?redirect=`, depois a compra pendente do Passe ou do Pro (ver "Passe 48º"), depois o painel, com o onboarding para quem ainda não fez.
 - **O `?redirect=` só vale como caminho do próprio site** (`caminhoInterno`). O proxy o preenche com a página que a pessoa tentou abrir antes de entrar; ele ia cru para `window.location.href`, o que aceitava qualquer endereço, inclusive de outro site. A checagem compara a origem do endereço já resolvido, não o texto, e recusa o caminho que, resolvido, começa com `//`.
 
 **O tamanho do código é configuração do painel ("Email OTP Length"), não do site.** `components/auth/campo-codigo.tsx` é o único campo de código (cadastro, login de conta pendente e o modal de reenvio) e tem 8 casas com mínimo de 6: aceita os dois tamanhos, porque código já enviado continua valendo depois de o painel mudar. Mexer no tamanho é sempre na ordem deploy → painel.
@@ -343,7 +343,7 @@ Onboarding (3 passos: welcome → data da prova → CTA do diagnóstico):
 - `POST /api/user/onboarding` aceita só `exam_date` e `completo`. `exam_date` (em `user_metadata`) só é tocado quando a chave vem no corpo — o save do passo da data não pode ser zerado por outro save
 - `user_metadata.onboarding_completed = true` só com `completo: true`, mandado apenas no último passo — é o que impede o modal de reabrir
 - `GET /api/user/onboarding` devolve `exam_date` + `completo`; o modal usa pra pré-preencher
-- Enquanto `onboarding_completed` for falsy, `/dashboard` abre o modal automaticamente
+- O modal só abre com `/dashboard?onboarding=true` (`components/dashboard/onboarding-modal.tsx`), que as saídas do login põem enquanto `onboarding_completed` for falsy. Quem chega ao painel sem o parâmetro e ainda não respondeu nenhuma questão vê um card que leva ao mesmo endereço
 - `temPerfilOnboarding` (no `/api/dashboard`) = `onboarding_completed`. Antes olhava `onboarding_data.dificuldades`, que o wizard não coleta mais — todo usuário novo daria falso e cairia no card de "usuário antigo sem perfil"
 - O diagnóstico **não exige** onboarding nenhum
 

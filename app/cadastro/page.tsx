@@ -35,8 +35,8 @@ export const metadata: Metadata = {
  * editar: nada é gravado, e endereço malformado cai na validação normal do
  * `type="email"`.
  *
- * `?plano=` chega dos botões de compra da vitrine. Com `passe`, quem cria a
- * conta vai direto para a tela do Passe (`lib/destino-apos-entrar.ts`).
+ * `?plano=` chega dos botões de compra da vitrine. Com `passe` ou `pro`, quem
+ * cria a conta vai direto para a tela de assinatura (`lib/destino-apos-entrar.ts`).
  */
 export default async function CadastroPage({
   searchParams,

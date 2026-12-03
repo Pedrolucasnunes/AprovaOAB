@@ -4,10 +4,10 @@ import { passeAVenda } from "@/lib/planos"
  * Para onde vai quem acabou de entrar na conta: a página que pediu, a compra que
  * ficou pendente ou o painel.
  *
- * A compra pendente é o caso de quem clicou em "Comprar o Passe" na landing sem
- * estar logado. Ele passa pelo cadastro (ou pelo login, se já tem conta) e cai
- * direto na tela do Passe, sem o onboarding no meio. O onboarding vem depois da
- * compra (ver `/assinar/sucesso`).
+ * A compra pendente é o caso de quem clicou em "Comprar o Passe" ou em "Assinar
+ * o Pro" na landing sem estar logado. Ele passa pelo cadastro (ou pelo login, se
+ * já tem conta) e cai direto na tela de assinatura, sem o onboarding no meio. O
+ * onboarding vem depois da compra (ver `/assinar/sucesso`).
  *
  * A intenção viaja num cookie, e não na URL, porque são várias saídas e uma
  * delas não passa por código nosso: o retorno do Google vem do Supabase, e se a
@@ -20,15 +20,22 @@ export const INTENCAO_COOKIE = "aoab_intencao"
 /** Uma hora: o tempo de criar a conta, achar o código no e-mail e entrar. */
 export const INTENCAO_COOKIE_MAX_AGE = 60 * 60
 
-const INTENCAO_PASSE = "passe"
+/** Os `?plano=` dos botões de compra da vitrine (`components/site/pricing.tsx`). */
+const INTENCOES = ["passe", "pro"] as const
+
+function ehIntencao(valor: string | null | undefined): valor is (typeof INTENCOES)[number] {
+  return (INTENCOES as readonly (string | null | undefined)[]).includes(valor)
+}
 
 /**
- * O destino que a intenção pede, ou `null`. Só o Passe tem destino próprio, e só
- * enquanto está à venda: depois de `PASSE_VENDA_ATE` a tela do Passe não existe
- * mais e quem chega segue o caminho normal, com o onboarding.
+ * O destino que a intenção pede, ou `null`. Os dois levam à tela de assinatura,
+ * que mostra o Passe e o Pro. O Pro vale sempre; o Passe, só enquanto está à
+ * venda: depois de `PASSE_VENDA_ATE` ele sai da tela, e quem chega segue o
+ * caminho normal, com o onboarding.
  */
 export function destinoDaIntencao(valor: string | null | undefined, agora: Date = new Date()): string | null {
-  if (valor === INTENCAO_PASSE && passeAVenda(agora)) return "/dashboard/assinar"
+  if (valor === "pro") return "/dashboard/assinar"
+  if (valor === "passe" && passeAVenda(agora)) return "/dashboard/assinar"
   return null
 }
 
@@ -78,12 +85,13 @@ function lerIntencao(): string | null {
 
 /**
  * Guarda o `?plano=` com que a pessoa chegou ao cadastro. O último botão
- * clicado vale: `passe` grava, outro plano apaga, e sem `?plano=` nada muda,
- * para não perder a intenção de quem vai do cadastro ao login e volta.
+ * clicado vale: `passe` e `pro` gravam, qualquer outro valor apaga, e sem
+ * `?plano=` nada muda, para não perder a intenção de quem vai do cadastro ao
+ * login e volta.
  */
 export function registrarIntencao(plano: string | null | undefined) {
   if (!plano) return
-  if (plano === INTENCAO_PASSE) escreverCookie(plano, INTENCAO_COOKIE_MAX_AGE)
+  if (ehIntencao(plano)) escreverCookie(plano, INTENCAO_COOKIE_MAX_AGE)
   else escreverCookie("", 0)
 }
 

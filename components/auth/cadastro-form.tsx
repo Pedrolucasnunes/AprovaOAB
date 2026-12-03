@@ -28,8 +28,8 @@ type Step = "form" | "verify" | "success"
  * entrar pelo login em vez de cair logada sem passar pela tela.
  *
  * `plano` é o `?plano=` do botão da vitrine. Fica num cookie, e a primeira
- * entrada na conta o gasta: com o Passe, ela leva à tela do Passe em vez do
- * painel, pelo login ou pelo Google (`lib/destino-apos-entrar.ts`).
+ * entrada na conta o gasta: com o Passe ou o Pro, ela leva à tela de assinatura
+ * em vez do painel, pelo login ou pelo Google (`lib/destino-apos-entrar.ts`).
  */
 export function CadastroForm({
   emailInicial = "",

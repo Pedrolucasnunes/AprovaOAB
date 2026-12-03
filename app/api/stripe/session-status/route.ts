@@ -77,17 +77,16 @@ export async function GET(req: NextRequest) {
       session.payment_status === "paid" || session.payment_status === "no_payment_required"
     if (!aceito) return responder("pix_pendente")
 
+    // `onboardingPendente`: quem comprou logo depois de criar a conta pulou o
+    // onboarding (lib/destino-apos-entrar.ts), e a tela o abre depois da compra.
+    const onboardingPendente = user.user_metadata?.onboarding_completed !== true
+
     // O Passe não mexe no `plano`: o sinal de que o webhook passou é o prazo
     // gravado. Quem estava no teste do Pro ainda tem `plano = "pro"` nesse
     // instante, então olhar o plano confirmaria cedo demais.
-    // `onboardingPendente`: quem comprou logo depois de criar a conta pulou o
-    // onboarding (lib/destino-apos-entrar.ts), e a tela o abre depois da compra.
     if (produto === "passe") {
       if (!passeAtivo(userData.acesso_ate)) return responder("aguardando_webhook")
-      return responder("confirmado", {
-        acessoAte: userData.acesso_ate,
-        onboardingPendente: user.user_metadata?.onboarding_completed !== true,
-      })
+      return responder("confirmado", { acessoAte: userData.acesso_ate, onboardingPendente })
     }
 
     const plano = userData.plano ?? "free"
@@ -97,6 +96,7 @@ export async function GET(req: NextRequest) {
       plano,
       testeAte:
         userData.subscription_status === "trialing" ? (userData.trial_ends_at ?? null) : null,
+      onboardingPendente,
     })
   } catch (err) {
     Sentry.captureException(err, { tags: { area: "stripe-session-status" } })

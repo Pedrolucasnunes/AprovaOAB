@@ -201,24 +201,30 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 
 **A lista de `enabled_events` mora no painel do Stripe, não no repositório.** Handler sem evento habilitado falha em silêncio: nenhum erro, nenhum log, nenhum teste vermelho. Foi o que aconteceu de abr a ago/2026 — o webhook tratava `invoice.payment_failed` desde sempre, o evento nunca esteve habilitado no endpoint, e **nenhum aluno com cartão recusado foi avisado**. O `past_due` chegava certo pelo `customer.subscription.updated`, então só o e-mail sumia. **Ao adicionar um `case` novo no switch, habilitar o evento no painel é parte da tarefa** — conferir com `stripe.webhookEndpoints.list()`.
 
-Quatro momentos, três e-mails (`lib/email.ts`), e o silêncio no meio é deliberado:
+Quatro momentos, dois e-mails (`lib/email.ts`), e o silêncio no meio é deliberado:
 
 | Momento | O que dispara | Tom |
 |---|---|---|
 | 1ª falha | `sendPaymentFailedEmail` | o acesso continua, vamos tentar de novo |
 | retentativas do meio | **nada** | escrever em todas seria spam |
-| última tentativa | `sendLastPaymentAttemptEmail` | não vem mais nenhuma; ainda dá pra regularizar |
+| falha que encerra as tentativas | **nada** no `invoice.payment_failed` | a assinatura acaba nessa mesma falha |
 | assinatura encerrada | `sendSubscriptionEndedEmail` | conta segue no grátis, progresso salvo |
 
-**A última tentativa é detectada por `next_payment_attempt === null`, NUNCA comparando `attempt_count` com um literal.** A Stripe zera esse campo quando não há mais retentativa agendada. O número de tentativas **não é fixo**: quem decide é o Smart Retries, por cartão e por cliente, e o contador ainda pode ser inflado por retentativa manual no painel — que também incrementa `attempt_count`. Medido nesta conta (ago/2026): uma fatura registrou `attempt_count = 9` antes do cancelamento, outra estava em 2 com a 3ª agendada. Qualquer número escrito à mão aqui erraria, e erraria em silêncio. Verificado no único ciclo que chegou ao fim: `next_payment_attempt` **foi a null** na última.
+**Não existe aviso de "última chance", e ele não pode voltar enquanto o fim das tentativas no painel for "cancelar a assinatura".** Medido na área de teste em dez/2026, com relógio de teste e as mesmas novas tentativas da produção (Smart Retries, 8 em 2 semanas; no fim, cancela a assinatura e deixa a fatura vencida):
+- a assinatura é cancelada **na mesma falha** em que `next_payment_attempt` vira `null` (a 9ª tentativa, 14 dias depois da renovação). O `invoice.payment_failed` e o `customer.subscription.deleted` saem no mesmo segundo, sem ordem garantida;
+- a fatura continua **aberta e pagável** depois do cancelamento, e pagá-la **cobra sem devolver a assinatura**: cancelada não volta, e não sai nenhum evento de assinatura.
 
-A ordem dos `if` importa: com retentativas desligadas, a 1ª falha **já é** a última, e o aviso certo é o de última chance.
+O antigo `sendLastPaymentAttemptEmail` dizia que o acesso seria encerrado "nos próximos dias" e levava o botão "Pagar e manter meu Pro" ao `hosted_invoice_url`: quem pagava continuava no grátis. Agora o único aviso dessa falha é o de fim do acesso, que leva à tela de assinatura. Se o fim das tentativas no painel virar "deixar vencida", a fatura volta a salvar a assinatura, e aí um aviso de última chance volta a fazer sentido.
+
+**A falha que encerra é detectada por `next_payment_attempt === null`, NUNCA comparando `attempt_count` com um literal.** A Stripe zera esse campo quando não há mais retentativa agendada. O número de tentativas **não é fixo**: quem decide é o Smart Retries, por cartão e por cliente, e o contador ainda pode ser inflado por retentativa manual no painel — que também incrementa `attempt_count`. Medido nesta conta (ago/2026): uma fatura registrou `attempt_count = 9` antes do cancelamento, outra estava em 2 com a 3ª agendada. Qualquer número escrito à mão aqui erraria, e erraria em silêncio. Verificado no único ciclo que chegou ao fim: `next_payment_attempt` **foi a null** na última. Recusa definitiva do cartão (roubado, número errado) não antecipa o `null`: segundo a documentação da Stripe, as tentativas continuam agendadas e só rodam se o aluno puser outra forma.
+
+**A régua depende de o `invoice.payment_failed` trazer o `next_payment_attempt`.** Com as Automações do Billing ligadas, a Stripe deixa de mandar esse campo no `invoice.payment_failed` (só no `invoice.updated`), toda falha pareceria a que encerra, e não sairia aviso nenhum. Não criar automação de cobrança no painel sem rever isto.
+
+A ordem dos `if` importa: sem retentativa, a 1ª falha **já é** a que encerra, e o aviso certo é o de fim do acesso. É o caso do Pix Automático, que não tem nova tentativa.
 
 **O e-mail de fim de acesso só vai pra quem perdeu por pagamento.** `customer.subscription.deleted` cobre também quem clicou em cancelar; `cancellation_details.reason === "payment_failed"` é o que separa os dois (a Stripe carimba esse motivo quando é ela que cancela ao esgotar as tentativas — verificado em produção). Mandar "seu acesso terminou" pra quem acabou de cancelar é notícia velha com cara de cobrança. O ramo `unpaid` não precisa da checagem: é, por definição, retentativa esgotada.
 
 **Em `past_due` o plano continua `"pro"` de propósito** — é carência, não se pune soluço de cartão. Por isso `plano` sozinho não descreve o estado da assinatura: `app/dashboard/perfil/page.tsx` deriva três estados do `subscription_status` + `cancel_at_period_end` (Ativo · Pagamento pendente · Cancelado), porque o card dizia "Ativo" com selo verde pra quem tinha acabado de receber "sua cobrança falhou". Nenhum dos avisos traz data: `users` não guarda o fim do período nem a próxima tentativa.
-
-O CTA da última chance usa o `hosted_invoice_url` da própria fatura — paga direto, sem login —, com fallback pro `/dashboard/perfil` se vier nulo. O portal sustenta os dois caminhos (`payment_method_update` e `invoice_history` habilitados na config default).
 
 **O domínio não tem MX: `oi@aprovaoab.app.br` só envia.** Toda resposta a qualquer e-mail do produto cai no vazio. Enquanto isso não mudar, e-mail nenhum pode prometer "é só responder".
 

@@ -400,6 +400,45 @@ export async function desligarPixAutomatico(
   }
 }
 
+/**
+ * Anula a fatura que fica em aberto quando a Stripe cancela a assinatura por
+ * falta de pagamento.
+ *
+ * O fim das tentativas está configurado como "cancelar a assinatura e deixar a
+ * fatura vencida". Medido na área de teste em dez/2026: depois do cancelamento a
+ * fatura da renovação continua aberta e pagável, e pagá-la cobra sem devolver a
+ * assinatura, que cancelada não volta. O nosso e-mail já não manda pagar (ver a
+ * régua de avisos no CLAUDE.md), mas o link da fatura não acaba com a
+ * assinatura: em atraso, o "Atualizar pagamento" do perfil abre o portal, que
+ * mostra a fatura em aberto com "Pagar fatura", e a página aberta dali segue
+ * cobrando depois do cancelamento. Anulada, ela aparece como "Anulada" e sem
+ * forma de pagamento, a Stripe recusa o pagamento e o portal deixa de listá-la
+ * (medido na mesma área de teste). O período em `past_due` fica sem cobrança,
+ * coerente com ele ser carência.
+ *
+ * Só no cancelamento por falha (`payment_failed`), que é o caso decidido. Entra
+ * também a fatura incobrável, para o caso de o fim das tentativas no painel
+ * mudar para "marcar como incobrável".
+ *
+ * Nunca lança: a assinatura já acabou e o acesso já foi cortado. Se falhar, o
+ * Sentry avisa e a fatura se anula à mão no painel.
+ */
+export async function anularFaturaDoCancelamento(sub: Stripe.Subscription, eventId: string): Promise<void> {
+  if (sub.status !== "canceled" || sub.cancellation_details?.reason !== "payment_failed") return
+  try {
+    const faturas = await stripe.invoices.list({ subscription: sub.id, limit: 10 })
+    for (const fatura of faturas.data) {
+      if (fatura.status !== "open" && fatura.status !== "uncollectible") continue
+      await stripe.invoices.voidInvoice(fatura.id)
+    }
+  } catch (err) {
+    Sentry.captureException(err, {
+      tags: { area: "stripe-webhook" },
+      extra: { event_id: eventId, subscriptionId: sub.id, phase: "anular-fatura" },
+    })
+  }
+}
+
 // O e-mail de fim de acesso. Diferente do `invoice.payment_failed`, aqui o evento
 // não carrega o e-mail do cliente, só o id, então é preciso buscar na Stripe.
 // Best-effort como todos os outros: nunca deixa o webhook falhar.

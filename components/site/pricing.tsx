@@ -5,7 +5,16 @@ import { Check } from "lucide-react";
 import { CtaButton } from "@/components/site/cta-button";
 import { Reveal } from "@/components/site/reveal";
 import { SectionHeading } from "@/components/site/section-heading";
-import { PRECO_PRO, PRECO_PRO_ANTERIOR, PROMOCAO_ATE } from "@/lib/planos";
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  PRECO_PASSE,
+  PRECO_PRO,
+  PRECO_PRO_ANTERIOR,
+  PROMOCAO_ATE,
+  RECURSOS_PRO,
+} from "@/lib/planos";
 import { cn } from "@/lib/utils";
 
 type Plan = {
@@ -18,56 +27,77 @@ type Plan = {
   description: string;
   features: string[];
   cta: string;
+  /** Destino do botão. Sem ele, o padrão do `CtaButton` (/cadastro). */
+  href?: string;
   featured?: boolean;
 };
 
-const PLANS: Plan[] = [
-  {
-    name: "Grátis",
-    price: "R$ 0",
-    period: "/pra sempre",
-    description: "Pra descobrir onde você está fraco e treinar todo dia.",
-    features: [
-      // "por matéria" prometia cobertura que o produto não entrega: o Módulo 1
-      // são 8 matérias, não todas as da 1ª fase. Mesma frase que o dashboard e
-      // o onboarding já usam.
-      "Diagnóstico das 8 matérias mais pesadas",
-      "Plano de estudos básico",
-      "10 questões por dia",
-    ],
-    cta: "Começar grátis",
-  },
-  {
-    name: "Pro",
-    badge: { label: "Recomendado", tone: "primary" },
-    price: PRECO_PRO,
-    // `oldPrice` e `note` saem de lib/planos.ts, e hoje os dois são null: o
-    // R$ 29 riscado nunca foi cobrado de ninguém (âncora inventada) e
-    // "promocional de lançamento" não tinha data de fim.
-    oldPrice: PRECO_PRO_ANTERIOR ?? undefined,
-    period: "/mês",
-    note: PROMOCAO_ATE ? `Preço promocional até ${PROMOCAO_ATE}` : undefined,
-    description: "Pra saber se você passaria hoje, e fechar o que falta até a prova.",
-    // ORDEM DELIBERADA: simulado primeiro, questões ilimitadas em terceiro.
-    //
-    // Era o inverso. Dos 10 depoimentos de `lib/depoimentos.ts`, 4 citam o
-    // simulado por nome e 8 elogiam o relatório por matéria ("ver exatamente
-    // quais matérias preciso melhorar", "onde eu tô errando", "já tenho um
-    // norte"); nenhum menciona volume de questões. E o teto de 10/dia é batido
-    // por uma minoria dos usuários free — o que ninguém consome não é o que
-    // vende. O primeiro bullet promete o VEREDITO, não o formato: é o relatório
-    // que as pessoas descrevem, o simulado é o veículo.
-    features: [
-      "Simulados completos no padrão FGV, com o relatório que mostra se você passaria hoje",
-      "Plano dinâmico, que se ajusta aos seus erros",
-      "Questões ilimitadas",
-      "Revisão dos erros",
-      "Tudo do Grátis",
-    ],
-    cta: "Assinar o Pro",
-    featured: true,
-  },
-];
+const GRATIS: Plan = {
+  name: "Grátis",
+  price: "R$ 0",
+  period: "/pra sempre",
+  description: "Pra descobrir onde você está fraco e treinar todo dia.",
+  features: [
+    // "por matéria" prometia cobertura que o produto não entrega: o Módulo 1
+    // são 8 matérias, não todas as da 1ª fase. Mesma frase que o dashboard e
+    // o onboarding já usam.
+    "Diagnóstico das 8 matérias mais pesadas",
+    "Plano de estudos básico",
+    "10 questões por dia",
+  ],
+  cta: "Começar grátis",
+};
+
+const PRO: Plan = {
+  name: "Pro",
+  badge: { label: "Recomendado", tone: "primary" },
+  price: PRECO_PRO,
+  // `oldPrice` e `note` saem de lib/planos.ts, e hoje os dois são null: o
+  // R$ 29 riscado nunca foi cobrado de ninguém (âncora inventada) e
+  // "promocional de lançamento" não tinha data de fim.
+  oldPrice: PRECO_PRO_ANTERIOR ?? undefined,
+  period: "/mês",
+  note: PROMOCAO_ATE ? `Preço promocional até ${PROMOCAO_ATE}` : undefined,
+  description: "Pra saber se você passaria hoje, e fechar o que falta até a prova.",
+  // A ordem é deliberada e o porquê está em `RECURSOS_PRO` (lib/planos.ts).
+  features: [...RECURSOS_PRO, "Tudo do Grátis"],
+  cta: "Assinar o Pro",
+  // Quem já tem conta não pode cair no cadastro: o proxy manda o logado com
+  // `?plano=` para /dashboard/assinar. Até dez/2026 este botão ia para
+  // /cadastro puro, o proxy devolvia o logado ao painel, e nenhum aluno com
+  // conta conseguia assinar a partir daqui. Sem conta, a pessoa se cadastra
+  // (ou entra) e cai na mesma tela: ver lib/destino-apos-entrar.ts.
+  href: "/cadastro?plano=pro",
+  featured: true,
+};
+
+/**
+ * Enquanto o Passe 48º está à venda, ele é a única oferta paga: vem primeiro,
+ * com o destaque, e o Grátis fecha a fila. O Pro mensal não aparece até o fim
+ * da venda (`proAVenda`, lib/planos.ts). A página decide no servidor e passa
+ * `passeAVenda`.
+ */
+const PASSE: Plan = {
+  name: PASSE_NOME,
+  badge: { label: "Recomendado", tone: "primary" },
+  price: PRECO_PASSE,
+  period: "pagamento único",
+  note: `À venda até ${PASSE_VENDA_ATE_TEXTO}`,
+  // Sem "Tudo do Pro": com o Pro fora da vitrine, o nome não diria nada a quem
+  // chega agora. O que o Passe inclui está na lista logo abaixo.
+  description: `Acesso completo até ${PASSE_ACESSO_ATE_TEXTO}, pagando uma vez só. Sem assinatura e sem renovação.`,
+  features: [...RECURSOS_PRO, "Tudo do Grátis"],
+  cta: "Comprar o Passe",
+  // Logado, o proxy manda direto para /dashboard/assinar, onde o Passe é a
+  // oferta. Sem conta, a pessoa se cadastra (ou entra) e cai na mesma tela,
+  // sem passar pelo painel: ver lib/destino-apos-entrar.ts.
+  href: "/cadastro?plano=passe",
+  featured: true,
+};
+
+function planosDaVitrine(passeAVenda: boolean): Plan[] {
+  return passeAVenda ? [PASSE, GRATIS] : [GRATIS, PRO];
+}
 
 function PlanCard({ plan }: { plan: Plan }) {
   return (
@@ -135,13 +165,16 @@ function PlanCard({ plan }: { plan: Plan }) {
           variant={plan.featured ? "default" : "outlineDark"}
           className="w-full"
           label={plan.cta}
+          href={plan.href}
         />
       </div>
     </div>
   );
 }
 
-export function Pricing() {
+export function Pricing({ passeAVenda }: { passeAVenda: boolean }) {
+  const planos = planosDaVitrine(passeAVenda);
+
   return (
     <section id="planos" className="scroll-mt-20 bg-night py-24 sm:py-28">
       <div className="container-page">
@@ -150,18 +183,29 @@ export function Pricing() {
             dark
             center
             eyebrow="04 · Planos"
-            title="Comece grátis. Evolua quando fizer sentido."
-            lead="O plano grátis existe de verdade, e o Pro você cancela quando quiser, direto na plataforma."
+            title={
+              passeAVenda
+                ? `Tudo liberado até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.`
+                : "Comece grátis. Evolua quando fizer sentido."
+            }
+            lead={
+              passeAVenda
+                ? "O Passe não renova sozinho, e o plano grátis existe de verdade."
+                : "O plano grátis existe de verdade, e o Pro você cancela quando quiser, direto na plataforma."
+            }
           />
         </Reveal>
 
         <div className="mx-auto mt-16 grid max-w-3xl items-stretch gap-6 lg:grid-cols-2 lg:gap-8">
-          {PLANS.map((plan, i) => (
+          {planos.map((plan, i) => (
             <Reveal key={plan.name} delay={i * 0.07} className="h-full">
               <div
                 className={cn(
                   "p3d-entra h-full",
-                  i === 0 ? "p3d-esq" : "p3d-dir p3d-fundo"
+                  // Leque em direção ao centro, e o plano em destaque vem de
+                  // mais fundo, de qualquer lado em que esteja.
+                  i === 0 ? "p3d-esq" : "p3d-dir",
+                  plan.featured && "p3d-fundo"
                 )}
               >
                 <PlanCard plan={plan} />
@@ -171,7 +215,9 @@ export function Pricing() {
         </div>
 
         <p className="mt-12 text-center font-mono text-xs text-night-muted">
-          Preços em reais · sem fidelidade · cancele quando quiser
+          {passeAVenda
+            ? "Preços em reais · pagamento único · sem renovação"
+            : "Preços em reais · sem fidelidade · cancele quando quiser"}
         </p>
       </div>
     </section>

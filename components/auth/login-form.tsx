@@ -14,7 +14,7 @@ import { ReenviarAtivacaoModal } from "@/components/auth/reenviar-ativacao-modal
 import { CampoCodigo, codigoPronto, codigoVazio } from "@/components/auth/campo-codigo"
 import { VerificacaoHumana, type VerificacaoHumanaHandle } from "@/components/auth/verificacao-humana"
 import { MENSAGEM_VERIFICACAO, falhouVerificacao } from "@/lib/auth-erros"
-import { caminhoInterno } from "@/lib/destino-apos-entrar"
+import { destinoAposEntrar } from "@/lib/destino-apos-entrar"
 
 /**
  * O formulário de entrada. Saiu de `app/login/page.tsx` para que a página
@@ -86,7 +86,7 @@ export function LoginForm() {
     }
 
     const needsOnboarding = !data.user?.user_metadata?.onboarding_completed
-    router.push(needsOnboarding ? "/dashboard?onboarding=true" : "/dashboard")
+    router.push(destinoAposEntrar(needsOnboarding))
   }
 
   const handleResend = async () => {
@@ -180,9 +180,7 @@ export function LoginForm() {
 
     // `?redirect=` só vale como caminho do próprio site: ver `caminhoInterno`.
     const pedido = new URLSearchParams(window.location.search).get("redirect")
-    window.location.href =
-      caminhoInterno(pedido, window.location.origin) ??
-      (json.needsOnboarding ? "/dashboard?onboarding=true" : "/dashboard")
+    window.location.href = destinoAposEntrar(json.needsOnboarding === true, pedido)
   }
 
   if (unverifiedEmail) {

@@ -1,3 +1,5 @@
+import { proAVenda } from "@/lib/planos"
+
 export type TrialUser = {
   plano: "free" | "pro" | "aprovacao"
   trial_used: boolean
@@ -10,12 +12,17 @@ export type TrialState =
   | { type: "in_trial"; endsAt: Date; daysLeft: number }
   | { type: "not_eligible" }
 
-export function isTrialEnabled(): boolean {
-  return process.env.TRIAL_ENABLED === "true"
+// O teste é a porta do Pro mensal: só é oferecido quando o Pro está à venda.
+// Enquanto o Passe 48º está à venda, os dois dão `false` mesmo com o flag
+// ligado (`proAVenda`, lib/planos.ts). Quem já está no teste não depende disto:
+// `in_trial` vem antes do flag em `getTrialState`.
+
+export function isTrialEnabled(agora: Date = new Date()): boolean {
+  return process.env.TRIAL_ENABLED === "true" && proAVenda(agora)
 }
 
-export function isTrialEnabledClient(): boolean {
-  return process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true"
+export function isTrialEnabledClient(agora: Date = new Date()): boolean {
+  return process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true" && proAVenda(agora)
 }
 
 export function getTrialState(user: TrialUser, enabled: boolean): TrialState {

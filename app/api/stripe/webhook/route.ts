@@ -1,50 +1,25 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
-import { stripe, planoFromPriceId } from "@/lib/stripe"
+import { stripe, assinaturaDaFatura, idDe, PRODUTO_PASSE } from "@/lib/stripe"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { sendPaymentFailedEmail, sendLastPaymentAttemptEmail } from "@/lib/email"
 import {
-  sendWelcomeProEmail,
-  sendPaymentFailedEmail,
-  sendLastPaymentAttemptEmail,
-  sendSubscriptionEndedEmail,
-} from "@/lib/email"
+  sincronizarAssinatura,
+  ativarAssinaturaDoCheckout,
+  avisarPixExpirado,
+  lembrarFimDoTeste,
+  avisarPixAutomaticoCancelado,
+  desligarPixAutomatico,
+} from "@/lib/services/assinatura"
+import { salvarFormaDePagamento } from "@/lib/services/forma-de-pagamento"
+import { liberarPasse } from "@/lib/services/passe"
 import { logWarning } from "@/lib/logger"
 import Stripe from "stripe"
 
-// O e-mail de fim de acesso. Diferente do `invoice.payment_failed`, aqui o evento
-// não carrega o e-mail do cliente — só o id — então é preciso buscar na Stripe.
-// Best-effort como todos os outros: nunca deixa o webhook falhar.
-async function avisarFimDoAcesso(customerId: string, eventId: string): Promise<void> {
-  try {
-    const cliente = await stripe.customers.retrieve(customerId)
-    if (cliente.deleted) {
-      logWarning("cliente apagado na Stripe, pulando aviso de fim de acesso", {
-        area: "stripe-webhook",
-        customerId,
-        event_id: eventId,
-      })
-      return
-    }
-    if (!cliente.email) {
-      logWarning("cliente sem email, pulando aviso de fim de acesso", {
-        area: "stripe-webhook",
-        customerId,
-        event_id: eventId,
-      })
-      return
-    }
-    await sendSubscriptionEndedEmail({
-      toEmail: cliente.email,
-      firstName: cliente.name ? cliente.name.split(" ")[0] : null,
-    })
-  } catch (err) {
-    Sentry.captureException(err, {
-      tags: { area: "stripe-webhook" },
-      extra: { event_id: eventId, customerId, phase: "aviso-fim-de-acesso" },
-    })
-  }
-}
-
+// Cada `case` abaixo só funciona se o evento estiver habilitado no endpoint do
+// webhook NO PAINEL da Stripe. Handler sem evento habilitado falha em silêncio
+// (foi o que aconteceu com `invoice.payment_failed` de abr a ago/2026). Lista
+// completa em CLAUDE.md, seção Stripe.
 export async function POST(req: NextRequest) {
   const body = await req.text()
   const sig = req.headers.get("stripe-signature")
@@ -79,142 +54,85 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session
-        if (session.mode !== "subscription") break
 
-        const customerId = session.customer as string
-        const subscriptionId = session.subscription as string
-
-        const sub = await stripe.subscriptions.retrieve(subscriptionId)
-        const priceId = sub.items.data[0].price.id
-        const plano = planoFromPriceId(priceId)
-
-        if (!plano) {
-          Sentry.captureException(new Error("priceId desconhecido em checkout.session.completed"), {
-            tags: { area: "stripe-webhook" },
-            extra: { event_id: event.id, priceId, customerId },
-          })
+        // Escolha ou troca da forma de pagamento pelo perfil: não cobra nem
+        // mexe no acesso, só grava a forma nova.
+        if (session.mode === "setup") {
+          await salvarFormaDePagamento(session, event.id)
           break
         }
 
-        const isTrial = sub.status === "trialing"
-        const trialEndsAt = sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null
+        // Só libera com o pagamento feito. Nos testes (dez/2026) o Checkout com
+        // Pix só completou a sessão DEPOIS do pagamento, já com `paid`, e o Pix
+        // que venceu não gerou evento de sessão nenhum. A Stripe documenta, para
+        // forma de pagamento assíncrona, um `completed` com `payment_status =
+        // "unpaid"` e o desfecho depois, no `async_payment_*`: esta guarda é
+        // para esse caso, em que liberar aqui daria o Pro a quem só gerou o
+        // código. Trial chega como `no_payment_required` e libera.
+        if (session.payment_status === "unpaid") break
 
-        await supabaseAdmin
-          .from("users")
-          .update({
-            plano,
-            stripe_subscription_id: subscriptionId,
-            subscription_status: isTrial ? "trialing" : "active",
-            cancel_at_period_end: sub.cancel_at_period_end ?? false,
-            ...(isTrial ? { trial_used: true, trial_ends_at: trialEndsAt } : {}),
-          })
-          .eq("stripe_customer_id", customerId)
-
-        // Email de boas-vindas (best-effort, não bloqueia webhook)
-        const email = session.customer_details?.email
-        const fullName = session.customer_details?.name
-        const firstName = fullName ? fullName.split(" ")[0] : null
-        if (email) {
-          await sendWelcomeProEmail({ toEmail: email, firstName, plano })
-        } else {
-          logWarning("checkout sem customer_details.email, pulando email de boas-vindas", {
-            area: "stripe-webhook",
-            customerId,
-            event_id: event.id,
-          })
+        if (session.mode === "subscription") {
+          await ativarAssinaturaDoCheckout(session, event.id)
+        } else if (session.mode === "payment" && session.metadata?.produto === PRODUTO_PASSE) {
+          await liberarPasse(session, event.id)
         }
         break
       }
 
-      case "customer.subscription.updated": {
-        const sub = event.data.object as Stripe.Subscription
-        const customerId = sub.customer as string
-
-        if (sub.status === "active" || sub.status === "trialing") {
-          const priceId = sub.items.data[0].price.id
-          const plano = planoFromPriceId(priceId)
-
-          if (!plano) {
-            Sentry.captureException(new Error("priceId desconhecido em customer.subscription.updated"), {
-              tags: { area: "stripe-webhook" },
-              extra: { event_id: event.id, priceId, customerId },
-            })
-            break
-          }
-
-          const isTrial = sub.status === "trialing"
-          const trialEndsAt = sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null
-
-          await supabaseAdmin
-            .from("users")
-            .update({
-              plano,
-              stripe_subscription_id: sub.id,
-              subscription_status: isTrial ? "trialing" : "active",
-              cancel_at_period_end: sub.cancel_at_period_end ?? false,
-              ...(isTrial ? { trial_used: true, trial_ends_at: trialEndsAt } : {}),
-            })
-            .eq("stripe_customer_id", customerId)
-        } else if (sub.status === "past_due") {
-          // Carência: cobrança falhou, mas o Stripe ainda vai retentar. Mantém o
-          // plano Pro (não pune soluço temporário) — só sinaliza o atraso.
-          await supabaseAdmin
-            .from("users")
-            .update({ subscription_status: "past_due" })
-            .eq("stripe_customer_id", customerId)
-        } else if (sub.status === "unpaid") {
-          // Retentativas esgotadas com a config "Mark as unpaid" (o `.deleted` nunca
-          // dispara nesse caso). Rebaixa pra free defensivamente, mas PRESERVA o
-          // stripe_subscription_id: a assinatura ainda existe no Stripe e, se o aluno
-          // pagar e ela voltar a `active`, o branch acima re-promove pra Pro.
-          await supabaseAdmin
-            .from("users")
-            .update({ plano: "free", subscription_status: "canceled" })
-            .eq("stripe_customer_id", customerId)
-
-          // `unpaid` é, por definição, retentativa esgotada sem pagamento — não
-          // precisa da checagem de motivo que o `.deleted` faz.
-          await avisarFimDoAcesso(customerId, event.id)
+      case "checkout.session.async_payment_failed": {
+        const session = event.data.object as Stripe.Checkout.Session
+        if (session.mode === "subscription") {
+          await avisarPixExpirado(session, event.id)
         }
         break
       }
 
+      case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription
-        const customerId = sub.customer as string
-
-        await supabaseAdmin
-          .from("users")
-          .update({
-            plano: "free",
-            stripe_subscription_id: null,
-            subscription_status: "canceled",
-            cancel_at_period_end: false,
-          })
-          .eq("stripe_customer_id", customerId)
-
-        // Este evento cobre DOIS casos diferentes: quem pediu cancelamento e quem
-        // teve o acesso cortado por cobrança recusada. Só o segundo recebe aviso —
-        // pra quem acabou de clicar em "cancelar", "seu acesso terminou" é notícia
-        // velha com cara de cobrança. `cancellation_details.reason` é quem separa
-        // os dois (verificado em produção: a Stripe carimba `payment_failed` quando
-        // é ela que cancela ao esgotar as retentativas).
-        if (sub.cancellation_details?.reason === "payment_failed") {
-          await avisarFimDoAcesso(customerId, event.id)
+        const { sub: atual } = await sincronizarAssinatura(sub.id, event.id)
+        // Só no fim de fato. Quem pediu para cancelar continua com o Pix até o
+        // fim do período pago, e isso chega como `updated`.
+        if (event.type === "customer.subscription.deleted") {
+          await desligarPixAutomatico(idDe(atual.customer), atual.id, event.id)
         }
+        break
+      }
+
+      case "customer.subscription.trial_will_end": {
+        const sub = event.data.object as Stripe.Subscription
+        await lembrarFimDoTeste(sub.id, event.id)
+        break
+      }
+
+      case "mandate.updated": {
+        await avisarPixAutomaticoCancelado(event.data.object as Stripe.Mandate, event.id)
         break
       }
 
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice
-        const customerId = invoice.customer as string
+        const customerId = idDe(invoice.customer)
+        const subscriptionId = assinaturaDaFatura(invoice)
 
-        await supabaseAdmin
+        // Só fatura da assinatura que o aluno TEM. A primeira fatura de uma
+        // assinatura nova (Pix que expirou, cartão recusado no Checkout) também
+        // dispara este evento, para um aluno ainda no free: marcar `past_due` e
+        // mandar "sua cobrança falhou" para quem nunca assinou estava errado, e
+        // quem cuida dessa fatura é o Checkout.
+        if (!customerId || !subscriptionId) break
+        const { data: alunos, error } = await supabaseAdmin
           .from("users")
           .update({ subscription_status: "past_due" })
           .eq("stripe_customer_id", customerId)
+          .eq("stripe_subscription_id", subscriptionId)
+          .neq("plano", "free")
+          .select("id")
+        if (error) throw error
+        if (!alunos?.length) break
 
         // `invoice.payment_failed` dispara a CADA retentativa, e a quantidade NÃO é
         // fixa — quem decide é o Smart Retries, por cartão e por cliente. Medido

@@ -31,6 +31,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Origem da requisição inválida" }, { status: 400 })
     }
 
+    // O portal fica só com cartão (configuração de formas de pagamento própria,
+    // no painel). Escolher ou trocar para Pix é pela /api/stripe/forma-de-pagamento.
     try {
       const session = await stripe.billingPortal.sessions.create({
         customer: userData.stripe_customer_id,

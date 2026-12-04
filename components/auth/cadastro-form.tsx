@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,6 +13,7 @@ import { Separador } from "@/components/auth/separador"
 import { CampoCodigo, codigoPronto, codigoVazio } from "@/components/auth/campo-codigo"
 import { VerificacaoHumana, type VerificacaoHumanaHandle } from "@/components/auth/verificacao-humana"
 import { MENSAGEM_VERIFICACAO, falhouVerificacao } from "@/lib/auth-erros"
+import { registrarIntencao } from "@/lib/destino-apos-entrar"
 
 type Step = "form" | "verify" | "success"
 
@@ -25,8 +26,15 @@ type Step = "form" | "verify" | "success"
  * Lógica intacta, incluindo os dois pontos do funil (`cadastro_form_enviado` e
  * `conta_ativada`) e o `signOut` depois da ativação, que é o que faz a pessoa
  * entrar pelo login em vez de cair logada sem passar pela tela.
+ *
+ * `plano` é o `?plano=` do botão da vitrine. Fica num cookie, e a primeira
+ * entrada na conta o gasta: com o Passe ou o Pro, ela leva à tela de assinatura
+ * em vez do painel, pelo login ou pelo Google (`lib/destino-apos-entrar.ts`).
  */
-export function CadastroForm({ emailInicial = "" }: { emailInicial?: string } = {}) {
+export function CadastroForm({
+  emailInicial = "",
+  plano,
+}: { emailInicial?: string; plano?: string } = {}) {
   const [step, setStep] = useState<Step>("form")
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -38,6 +46,10 @@ export function CadastroForm({ emailInicial = "" }: { emailInicial?: string } = 
   const [resendSuccess, setResendSuccess] = useState(false)
   // Um widget por passo (o do cadastro e o do reenvio nunca estão na tela juntos).
   const verificacaoRef = useRef<VerificacaoHumanaHandle>(null)
+
+  useEffect(() => {
+    registrarIntencao(plano)
+  }, [plano])
 
   const handleGoogleLogin = async () => {
     trackEvent("cadastro_google_click")

@@ -15,10 +15,31 @@ import { whatsappSupportUrl } from "@/lib/support"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import Link from "next/link"
-import { PRECO_PRO } from "@/lib/planos"
+import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAVenda, passeAtivo, planoDeAcesso } from "@/lib/planos"
+import { parseDbDate } from "@/lib/datas"
 import { getTrialState, isTrialEnabledClient, type TrialUser } from "@/lib/trial"
 import { fotoDoPerfil, iniciaisDoNome } from "@/lib/avatar"
 import { mensagemDeSenha } from "@/lib/auth-erros"
+import type { FormaDePagamento } from "@/lib/services/forma-de-pagamento"
+
+function descreverForma(forma: FormaDePagamento): string {
+  if (forma.tipo === "pix") return "Pix, no débito automático"
+  if (forma.tipo === "cartao") {
+    const marca = forma.marca ? forma.marca.charAt(0).toUpperCase() + forma.marca.slice(1) : null
+    return ["cartão", marca, forma.final ? `final ${forma.final}` : null].filter(Boolean).join(" ")
+  }
+  return "forma de pagamento salva"
+}
+
+async function buscarForma(): Promise<FormaDePagamento | null | undefined> {
+  try {
+    const res = await fetch("/api/stripe/forma-de-pagamento")
+    if (!res.ok) return undefined
+    return ((await res.json()).forma as FormaDePagamento | null) ?? null
+  } catch {
+    return undefined
+  }
+}
 
 export default function PerfilPage() {
   const [isEditing, setIsEditing] = useState(false)
@@ -47,6 +68,11 @@ export default function PerfilPage() {
     trial_ends_at: null,
   })
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false)
+  // Fim do Passe 48º, quando o aluno comprou. O `plano` continua "free" para ele.
+  const [acessoAte, setAcessoAte] = useState<string | null>(null)
+  // undefined = não deu para saber (a consulta falhou); null = não tem forma.
+  const [forma, setForma] = useState<FormaDePagamento | null | undefined>(undefined)
+  const [abrindoForma, setAbrindoForma] = useState(false)
 
   useEffect(() => {
     async function init() {
@@ -62,7 +88,7 @@ export default function PerfilPage() {
       }))
 
       // ✅ Sem userId na chamada — API obtém do Auth
-      const [dashRes, simuladosRes, usuarioRes] = await Promise.all([
+      const [dashRes, simuladosRes, usuarioRes, formaAtual] = await Promise.all([
         fetch("/api/dashboard"),
         // Simulados FINALIZADOS (acertos preenchido) — inclui os de nota zero,
         // igual às telas de Simulados e Desempenho. `.gt("acertos", 0)` aqui
@@ -70,9 +96,11 @@ export default function PerfilPage() {
         supabase.from("simulados").select("id", { count: "exact" }).eq("user_id", user.id).not("acertos", "is", null),
         supabase
           .from("users")
-          .select("plano, stripe_customer_id, trial_used, trial_ends_at, subscription_status, cancel_at_period_end")
+          .select("plano, stripe_customer_id, trial_used, trial_ends_at, subscription_status, cancel_at_period_end, acesso_ate")
           .eq("id", user.id)
           .single(),
+        // Junto das outras: para quem está no grátis a rota responde sem ir à Stripe.
+        buscarForma(),
       ])
 
       const dashData = await dashRes.json()
@@ -96,8 +124,21 @@ export default function PerfilPage() {
         trial_ends_at: row?.trial_ends_at ?? null,
       })
       setCancelAtPeriodEnd(row?.cancel_at_period_end ?? false)
+      setAcessoAte(row?.acesso_ate ?? null)
+      setForma(formaAtual)
 
       setLoading(false)
+
+      // Volta do Checkout em modo setup. Quem grava a forma é o webhook, que pode
+      // chegar um pouco depois desta tela: por isso uma segunda consulta.
+      if (new URLSearchParams(window.location.search).get("forma") === "salva") {
+        window.history.replaceState(null, "", window.location.pathname)
+        toast.success("Forma de pagamento salva.")
+        setTimeout(async () => {
+          const depois = await buscarForma()
+          if (depois !== undefined) setForma(depois)
+        }, 3000)
+      }
     }
     init()
   }, [])
@@ -116,6 +157,25 @@ export default function PerfilPage() {
       toast.error("Erro inesperado.")
     } finally {
       setAbrindoPortal(false)
+    }
+  }
+
+  // Pix ou cartão pelo Checkout em modo setup. O Pix não passa pelo portal: lá
+  // o mandato sairia com o teto padrão de R$ 400 da Stripe.
+  const handleFormaDePagamento = async () => {
+    setAbrindoForma(true)
+    try {
+      const res = await fetch("/api/stripe/forma-de-pagamento", { method: "POST" })
+      const data = await res.json()
+      if (data.url) {
+        window.location.href = data.url
+      } else {
+        toast.error("Não foi possível abrir a escolha da forma de pagamento. Tente novamente.")
+      }
+    } catch {
+      toast.error("Erro inesperado.")
+    } finally {
+      setAbrindoForma(false)
     }
   }
 
@@ -288,11 +348,34 @@ export default function PerfilPage() {
             <CardContent>
               {(() => {
                 const trialState = getTrialState(trialUser, isTrialEnabledClient())
+                const passeAte = passeAtivo(acessoAte) ? dataPorExtenso(parseDbDate(acessoAte!)) : null
+
+                // Passe 48º: pagamento único, sem nada para gerenciar. Vem antes do
+                // teste porque comprar o Passe encerra o teste: se o perfil abrir
+                // no instante entre um e outro, o que vale já é o Passe.
+                if (passeAte && (plano === "free" || trialState.type === "in_trial")) {
+                  return (
+                    <div className="space-y-2 rounded-lg border border-primary bg-primary/5 p-4">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-lg font-semibold text-foreground">{PASSE_NOME}</span>
+                        <Badge className="bg-primary">Ativo</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Seu acesso é pelo Passe, com tudo liberado até {passeAte}. Pagamento único, sem
+                        renovação: depois disso, a conta volta ao plano grátis, sem cobrança.
+                      </p>
+                    </div>
+                  )
+                }
 
                 if (trialState.type === "in_trial") {
                   const fimDate = trialState.endsAt.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })
+                  const dias = `${trialState.daysLeft} ${trialState.daysLeft === 1 ? "dia" : "dias"}`
+                  // O teste começa sem forma de pagamento. A forma salva vem da
+                  // Stripe (`forma`); se a consulta falhou (undefined), o texto
+                  // vale para os dois casos e não afirma qual é o do aluno.
                   return (
-                    <div className="flex items-center justify-between rounded-lg border border-primary bg-primary/5 p-4">
+                    <div className="space-y-3 rounded-lg border border-primary bg-primary/5 p-4">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-lg font-semibold text-foreground">Plano Pro</span>
@@ -303,22 +386,32 @@ export default function PerfilPage() {
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {cancelAtPeriodEnd
-                            ? `Encerra em ${trialState.daysLeft} ${trialState.daysLeft === 1 ? "dia" : "dias"} (${fimDate}) · sem cobrança`
-                            : `Termina em ${trialState.daysLeft} ${trialState.daysLeft === 1 ? "dia" : "dias"} · cobrança de ${PRECO_PRO} em ${fimDate}`
-                          }
+                            ? `Encerra em ${dias} (${fimDate}), sem cobrança.`
+                            : `Teste grátis até ${fimDate} (${dias}).`}
                         </p>
+                        {!cancelAtPeriodEnd && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            {forma
+                              ? `Forma de pagamento: ${descreverForma(forma)}. Depois do teste, a assinatura segue por ${PRECO_PRO}/mês.`
+                              : forma === null
+                                ? `Você ainda não escolheu Pix ou cartão. Sem forma de pagamento, a conta volta ao grátis em ${fimDate}, sem cobrança. Com ela, a assinatura segue por ${PRECO_PRO}/mês.`
+                                : `Para continuar no Pro depois do teste, escolha Pix ou cartão. Sem forma de pagamento, a conta volta ao grátis em ${fimDate}, sem cobrança. Com ela, a assinatura segue por ${PRECO_PRO}/mês.`}
+                          </p>
+                        )}
                       </div>
-                      {stripeCustomerId && !cancelAtPeriodEnd && (
-                        <Button variant="outline" onClick={handlePortal} disabled={abrindoPortal} className="gap-1.5 shrink-0">
-                          {abrindoPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-                          Cancelar trial
-                        </Button>
-                      )}
-                      {stripeCustomerId && cancelAtPeriodEnd && (
-                        <Button variant="outline" onClick={handlePortal} disabled={abrindoPortal} className="gap-1.5 shrink-0">
-                          {abrindoPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-                          Reativar
-                        </Button>
+                      {stripeCustomerId && (
+                        <div className="flex flex-wrap gap-2">
+                          {!cancelAtPeriodEnd && (
+                            <Button onClick={handleFormaDePagamento} disabled={abrindoForma} className="gap-1.5">
+                              {abrindoForma ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+                              {forma ? "Trocar forma de pagamento" : "Escolher Pix ou cartão"}
+                            </Button>
+                          )}
+                          <Button variant="outline" onClick={() => handlePortal()} disabled={abrindoPortal} className="gap-1.5">
+                            {abrindoPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+                            {cancelAtPeriodEnd ? "Reativar" : "Gerenciar"}
+                          </Button>
+                        </div>
                       )}
                     </div>
                   )
@@ -334,7 +427,15 @@ export default function PerfilPage() {
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · Sem simulados</p>
                       </div>
-                      {trialState.type === "eligible" ? (
+                      {/* Durante a venda do Passe ele é a única oferta paga, e o
+                          teste do Pro nem chega a ser elegível (`proAVenda`). */}
+                      {passeAVenda() ? (
+                        <Button asChild className="shrink-0">
+                          <Link href="/dashboard/assinar" className="gap-1.5">
+                            Ver o {PASSE_NOME} <ArrowRight className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      ) : trialState.type === "eligible" ? (
                         <Button asChild className="shrink-0">
                           <Link href="/dashboard/perfil/trial" className="gap-1.5">
                             <Sparkles className="h-4 w-4" /> Testar Pro 7 dias grátis
@@ -342,7 +443,7 @@ export default function PerfilPage() {
                         </Button>
                       ) : (
                         <Button asChild className="shrink-0">
-                          <Link href="/#planos" className="gap-1.5">
+                          <Link href="/dashboard/assinar" className="gap-1.5">
                             Fazer upgrade <ArrowRight className="h-4 w-4" />
                           </Link>
                         </Button>
@@ -374,7 +475,8 @@ export default function PerfilPage() {
                         </Badge>
                       ),
                       descricao: "Sua última cobrança não passou. O acesso segue liberado enquanto tentamos de novo.",
-                      acao: "Atualizar cartão",
+                      // "pagamento", não "cartão": parte dos assinantes paga com Pix.
+                      acao: "Atualizar pagamento",
                       variante: "default" as const,
                     }
                   : semRenovacao
@@ -396,33 +498,59 @@ export default function PerfilPage() {
                         variante: "outline" as const,
                       }
 
+                // O portal ("Gerenciar") ficou só com cartão, então quem está ativo
+                // troca para Pix por aqui. Em atraso o caminho segue sendo o portal,
+                // que também mostra a fatura em aberto.
+                const podeTrocarForma = !!stripeCustomerId && !emAtraso && !semRenovacao
+
                 return (
-                  <div className={`flex items-center justify-between rounded-lg border p-4 gap-3 ${estado.caixa}`}>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-lg font-semibold text-foreground">
-                          {plano === "pro" ? "Plano Pro" : "Plano Aprovação"}
-                        </span>
-                        {estado.selo}
+                  <div className={`rounded-lg border p-4 ${estado.caixa}`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-lg font-semibold text-foreground">
+                            {plano === "pro" ? "Plano Pro" : "Plano Aprovação"}
+                          </span>
+                          {estado.selo}
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">{estado.descricao}</p>
+                        {forma && !semRenovacao && (
+                          <p className="mt-1 text-sm text-muted-foreground">Pagamento: {descreverForma(forma)}</p>
+                        )}
+                        {passeAte && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Você também tem o {PASSE_NOME}, com acesso até {passeAte}.
+                          </p>
+                        )}
                       </div>
-                      <p className="mt-1 text-sm text-muted-foreground">{estado.descricao}</p>
+                      {stripeCustomerId && (
+                        <Button
+                          variant={estado.variante}
+                          onClick={() => handlePortal()}
+                          disabled={abrindoPortal}
+                          className="gap-1.5 shrink-0"
+                        >
+                          {abrindoPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+                          {estado.acao}
+                        </Button>
+                      )}
                     </div>
-                    {stripeCustomerId && (
+                    {podeTrocarForma && (
                       <Button
-                        variant={estado.variante}
-                        onClick={handlePortal}
-                        disabled={abrindoPortal}
-                        className="gap-1.5 shrink-0"
+                        variant="link"
+                        onClick={handleFormaDePagamento}
+                        disabled={abrindoForma}
+                        className="mt-2 h-auto gap-1.5 px-0"
                       >
-                        {abrindoPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-                        {estado.acao}
+                        {abrindoForma && <Loader2 className="h-4 w-4 animate-spin" />}
+                        Trocar forma de pagamento
                       </Button>
                     )}
                   </div>
                 )
               })()}
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                {plano === "free"
+                {planoDeAcesso(plano, acessoAte) === "free"
                   ? [["10/dia", "Questões"], ["—", "Simulados"], ["Básico", "Plano de estudos"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-muted-foreground">{v}</p>

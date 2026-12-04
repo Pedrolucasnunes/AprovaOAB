@@ -1,9 +1,23 @@
 import { Resend } from "resend"
 import { logError, logWarning } from "@/lib/logger"
 import { APP_URL } from "@/lib/app-url"
+import { TZ_BRASIL } from "@/lib/datas"
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  dataPorExtenso,
+  formatarBRL,
+  passeAVenda,
+} from "@/lib/planos"
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 const FROM = "AprovaOAB <oi@aprovaoab.app.br>"
+
+/** "8 de dezembro", no fuso de Brasília. */
+function diaPorExtenso(d: Date): string {
+  return d.toLocaleDateString("pt-BR", { timeZone: TZ_BRASIL, day: "numeric", month: "long" })
+}
 
 const FEATURES_POR_PLANO: Record<"pro" | "aprovacao", string[]> = {
   pro: [
@@ -22,6 +36,12 @@ export async function sendWelcomeProEmail(opts: {
   toEmail: string
   firstName: string | null
   plano: "pro" | "aprovacao"
+  /**
+   * Fim do teste, quando a assinatura começou em trial. O teste começa sem
+   * forma de pagamento, então "seu pagamento foi confirmado" seria falso, e é
+   * aqui que o aluno fica sabendo que precisa escolher Pix ou cartão.
+   */
+  testeAte?: Date | null
 }): Promise<void> {
   if (!resend) {
     logWarning("RESEND_API_KEY não configurada, pulando email", {
@@ -35,13 +55,23 @@ export async function sendWelcomeProEmail(opts: {
   const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
   const features = FEATURES_POR_PLANO[opts.plano]
   const dashboardUrl = `${APP_URL}/dashboard`
+  const testeAte = opts.testeAte ? diaPorExtenso(opts.testeAte) : null
 
   try {
     await resend.emails.send({
       from: FROM,
       to: opts.toEmail,
-      subject: `Bem-vindo ao plano ${planoLabel} do AprovaOAB`,
-      html: buildWelcomeHtml({ greeting, planoLabel, features, dashboardUrl }),
+      subject: testeAte
+        ? `Seu teste do plano ${planoLabel} começou`
+        : `Bem-vindo ao plano ${planoLabel} do AprovaOAB`,
+      html: buildWelcomeHtml({
+        greeting,
+        planoLabel,
+        features,
+        dashboardUrl,
+        testeAte,
+        perfilUrl: `${APP_URL}/dashboard/perfil`,
+      }),
     })
   } catch (err) {
     logError(err, { area: "email", phase: "send-welcome-pro", plano: opts.plano })
@@ -69,7 +99,7 @@ export async function sendWelcomeFreeEmail(opts: {
       from: FROM,
       to: opts.toEmail,
       subject: "Bem-vindo ao AprovaOAB! 🎉",
-      html: buildWelcomeFreeHtml({ greeting, dashboardUrl }),
+      html: buildWelcomeFreeHtml({ greeting, dashboardUrl, passeAVenda: passeAVenda() }),
     })
   } catch (err) {
     logError(err, { area: "email", phase: "send-welcome-free" })
@@ -102,7 +132,8 @@ export async function sendPaymentFailedEmail(opts: {
     await resend.emails.send({
       from: FROM,
       to: opts.toEmail,
-      subject: "Sua cobrança no AprovaOAB falhou — atualize seu cartão",
+      // Sem "cartão": desde o Pix Automático, parte dos assinantes paga pelo banco.
+      subject: "Sua cobrança no AprovaOAB falhou: atualize a forma de pagamento",
       html: buildPaymentFailedHtml({ greeting, billingUrl }),
     })
   } catch (err) {
@@ -192,13 +223,284 @@ export async function sendSubscriptionEndedEmail(opts: {
       html: buildSubscriptionEndedHtml({
         greeting,
         dashboardUrl: `${APP_URL}/dashboard`,
-        planosUrl: `${APP_URL}/#planos`,
+        // Direto na assinatura: sem sessão, o proxy pede login e volta para cá.
+        planosUrl: `${APP_URL}/dashboard/assinar`,
+        passeAVenda: passeAVenda(),
       }),
     })
   } catch (err) {
     logError(err, { area: "email", phase: "send-subscription-ended" })
     // Não propaga — webhook não deve falhar por causa de email
   }
+}
+
+/**
+ * Lembrete do fim do teste, disparado pelo `customer.subscription.trial_will_end`
+ * (3 dias antes).
+ *
+ * O teste começa SEM forma de pagamento, então o mesmo evento chega para duas
+ * pessoas diferentes: quem ainda não escolheu Pix ou cartão, e perde o Pro no
+ * fim do teste sem ser cobrado, e quem já escolheu, e vai ser cobrado. Cada uma
+ * recebe a frase que é verdade para ela; quem decide é o webhook, olhando a
+ * assinatura na Stripe.
+ */
+export async function sendTesteTerminandoEmail(opts: {
+  toEmail: string
+  firstName: string | null
+  terminaEm: Date
+  temFormaDePagamento: boolean
+  /** O que a Stripe vai cobrar por mês. Null esconde o valor em vez de inventar. */
+  valorCentavos: number | null
+}): Promise<void> {
+  if (!resend) {
+    logWarning("RESEND_API_KEY não configurada, pulando email", {
+      area: "email",
+      phase: "send-teste-terminando",
+    })
+    return
+  }
+
+  const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+  const dia = diaPorExtenso(opts.terminaEm)
+  const perfilUrl = `${APP_URL}/dashboard/perfil`
+
+  const corpo = opts.temFormaDePagamento
+    ? {
+        texto: `Seu teste grátis do Pro vai até ${dia}. Depois disso a assinatura continua${
+          opts.valorCentavos ? ` por ${formatarBRL(opts.valorCentavos)} por mês` : ""
+        }, na forma de pagamento que você escolheu. Não precisa fazer nada para continuar.`,
+        cta: "Ver minha assinatura",
+        rodape: `Se preferir não continuar, cancele antes de ${dia} em Perfil → Gerenciar. Nada é cobrado.`,
+      }
+    : {
+        texto: `Seu teste grátis do Pro vai até ${dia}. Para continuar com os simulados completos e as questões sem limite depois disso, escolha Pix ou cartão no seu perfil. A primeira cobrança só acontece quando o teste acabar.`,
+        cta: "Escolher Pix ou cartão",
+        rodape: `Se preferir não continuar, não precisa fazer nada: em ${dia} sua conta volta ao plano grátis, sem cobrança, e todo o seu progresso fica salvo.`,
+      }
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: opts.toEmail,
+      subject: `Seu teste do Pro termina em ${dia}`,
+      html: buildAvisoHtml({
+        titulo: `Seu teste do Pro termina em ${dia}`,
+        corTitulo: "#1f2937",
+        greeting,
+        paragrafos: [corpo.texto],
+        destaque: null,
+        ctaUrl: perfilUrl,
+        ctaLabel: corpo.cta,
+        rodape: corpo.rodape,
+      }),
+    })
+  } catch (err) {
+    logError(err, { area: "email", phase: "send-teste-terminando" })
+    // Não propaga — webhook não deve falhar por causa de email
+  }
+}
+
+/**
+ * Confirmação do Passe 48º, quando o pagamento é confirmado. Quem estava no
+ * teste do Pro fica sabendo aqui que o teste acabou e que nada do Pro vai ser
+ * cobrado.
+ */
+export async function sendPasseLiberadoEmail(opts: {
+  toEmail: string
+  firstName: string | null
+  acessoAte: Date
+  testeEncerrado: boolean
+  /** O aluno tinha autorizado o Pix Automático no teste, e a autorização foi cancelada. */
+  pixDesligado: boolean
+}): Promise<void> {
+  if (!resend) {
+    logWarning("RESEND_API_KEY não configurada, pulando email", {
+      area: "email",
+      phase: "send-passe-liberado",
+    })
+    return
+  }
+
+  const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+  const ate = dataPorExtenso(opts.acessoAte)
+
+  const paragrafos = [
+    `Pagamento confirmado. Você tem acesso a tudo até ${ate}: simulados completos com o relatório por matéria, questões sem limite e o plano que se ajusta aos seus erros.`,
+    ...(opts.testeEncerrado
+      ? ["Seu teste grátis do Pro foi encerrado, e nenhuma cobrança do Pro vai acontecer. Daqui até lá, o seu acesso é pelo Passe."]
+      : []),
+    ...(opts.pixDesligado
+      ? ["A autorização do Pix Automático que você deu no teste também foi cancelada, e nenhum débito vai sair por ela."]
+      : []),
+  ]
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: opts.toEmail,
+      subject: `Seu ${PASSE_NOME} está liberado`,
+      html: buildAvisoHtml({
+        titulo: `Seu ${PASSE_NOME} está liberado`,
+        corTitulo: "#1f2937",
+        greeting,
+        paragrafos,
+        destaque: null,
+        ctaUrl: `${APP_URL}/dashboard`,
+        ctaLabel: "Ir para o meu painel",
+        rodape: `O Passe não renova sozinho. Depois de ${ate}, sua conta volta ao plano grátis, sem cobrança, e todo o seu progresso fica salvo.`,
+      }),
+    })
+  } catch (err) {
+    logError(err, { area: "email", phase: "send-passe-liberado" })
+    // Não propaga — webhook não deve falhar por causa de email
+  }
+}
+
+/**
+ * O Pix gerado para assinar expirou sem pagamento
+ * (`checkout.session.async_payment_failed`). Nada foi cobrado e o acesso não
+ * mudou; o e-mail existe porque quem gera o QR code e não paga quase sempre se
+ * distraiu, não desistiu.
+ */
+export async function sendPixExpiradoEmail(opts: {
+  toEmail: string
+  firstName: string | null
+}): Promise<void> {
+  if (!resend) {
+    logWarning("RESEND_API_KEY não configurada, pulando email", {
+      area: "email",
+      phase: "send-pix-expirado",
+    })
+    return
+  }
+
+  const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+  // Durante a venda do Passe, o Pro não abre assinatura nova (`proAVenda`,
+  // lib/planos.ts), e o aviso aponta para o Passe.
+  const emVenda = passeAVenda()
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: opts.toEmail,
+      subject: "Seu Pix para assinar o Pro expirou",
+      html: buildAvisoHtml({
+        titulo: "Seu Pix expirou",
+        corTitulo: "#1f2937",
+        greeting,
+        paragrafos: [
+          "O código Pix que você gerou para assinar o Pro do AprovaOAB expirou sem pagamento, então nada foi cobrado.",
+          emVenda
+            ? `Até ${PASSE_VENDA_ATE_TEXTO}, a oferta é o ${PASSE_NOME}: tudo liberado até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só, em Pix ou cartão.`
+            : "Se ainda quiser assinar, é só gerar outro. Leva menos de um minuto.",
+        ],
+        destaque: null,
+        ctaUrl: `${APP_URL}/dashboard/assinar`,
+        ctaLabel: emVenda ? `Ver o ${PASSE_NOME}` : "Gerar outro Pix",
+        rodape:
+          "Pagou e mesmo assim recebeu este aviso? Fale com o suporte pelo WhatsApp, no seu perfil, que a gente confere.",
+      }),
+    })
+  } catch (err) {
+    logError(err, { area: "email", phase: "send-pix-expirado" })
+    // Não propaga — webhook não deve falhar por causa de email
+  }
+}
+
+/**
+ * O aluno cancelou o Pix Automático no app do banco (`mandate.updated` com o
+ * mandato inativo). O acesso NÃO muda aqui: o período já pago continua valendo.
+ * Sem forma de pagamento nova, a próxima renovação falha e a régua de cobrança
+ * recusada assume a partir daí.
+ */
+export async function sendPixAutomaticoCanceladoEmail(opts: {
+  toEmail: string
+  firstName: string | null
+}): Promise<void> {
+  if (!resend) {
+    logWarning("RESEND_API_KEY não configurada, pulando email", {
+      area: "email",
+      phase: "send-pix-automatico-cancelado",
+    })
+    return
+  }
+
+  const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: opts.toEmail,
+      subject: "O Pix Automático do seu Pro foi cancelado no banco",
+      html: buildAvisoHtml({
+        titulo: "Seu Pix Automático foi cancelado",
+        corTitulo: "#b45309",
+        greeting,
+        paragrafos: [
+          "Seu banco nos avisou que a autorização do Pix Automático para o AprovaOAB foi cancelada. Sem ela, a próxima mensalidade não consegue ser cobrada.",
+        ],
+        destaque:
+          "Seu acesso ao Pro continua até o fim do período já pago. Para não perder o acesso depois disso, escolha uma nova forma de pagamento: Pix ou cartão.",
+        ctaUrl: `${APP_URL}/dashboard/perfil`,
+        ctaLabel: "Escolher forma de pagamento",
+        rodape:
+          "Se você cancelou porque não quer mais o Pro, tudo bem: quando o período acabar, sua conta volta ao plano grátis e todo o seu progresso fica salvo.",
+      }),
+    })
+  } catch (err) {
+    logError(err, { area: "email", phase: "send-pix-automatico-cancelado" })
+    // Não propaga — webhook não deve falhar por causa de email
+  }
+}
+
+/**
+ * Esqueleto dos avisos de cobrança que nasceram com o Pix. Mesmo layout dos
+ * e-mails acima, para a série parecer uma só.
+ */
+function buildAvisoHtml(o: {
+  titulo: string
+  corTitulo: string
+  greeting: string
+  paragrafos: string[]
+  destaque: string | null
+  ctaUrl: string
+  ctaLabel: string
+  rodape: string
+}): string {
+  const paragrafosHtml = o.paragrafos
+    .map(
+      (p) =>
+        `<p style="margin: 0 0 16px 0; color: #1f2937; font-size: 15px; line-height: 1.6;">${p}</p>`,
+    )
+    .join("\n    ")
+
+  const destaqueHtml = o.destaque
+    ? `<div style="margin: 0 0 28px 0; padding: 16px; background-color: #fffbeb; border-left: 4px solid #f59e0b; border-radius: 0 8px 8px 0;">
+      <p style="margin: 0; color: #1f2937; font-size: 14px; line-height: 1.6;">${o.destaque}</p>
+    </div>`
+    : `<div style="height: 12px;"></div>`
+
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>${o.titulo}</title></head>
+<body style="margin: 0; padding: 32px 16px; background-color: #f9fafb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 560px; margin: 0 auto; background-color: white; border-radius: 12px; padding: 40px 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+    <h1 style="margin: 0 0 8px 0; color: ${o.corTitulo}; font-size: 24px; font-weight: 700;">${o.titulo}</h1>
+    <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 16px;">${o.greeting}</p>
+    ${paragrafosHtml}
+    ${destaqueHtml}
+    <a href="${o.ctaUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px;">
+      ${o.ctaLabel}
+    </a>
+    <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
+      ${o.rodape}
+    </p>
+    <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
+      Time AprovaOAB
+    </p>
+  </div>
+</body>
+</html>`
 }
 
 const FREE_FEATURES = [
@@ -210,10 +512,17 @@ const FREE_FEATURES = [
 function buildWelcomeFreeHtml(o: {
   greeting: string
   dashboardUrl: string
+  passeAVenda: boolean
 }): string {
   const featuresHtml = FREE_FEATURES
     .map((f) => `<li style="margin: 8px 0; color: #1f2937; padding-left: 24px; position: relative;"><span style="position: absolute; left: 0; color: #10b981; font-weight: bold;">✓</span> ${f}</li>`)
     .join("")
+  // Durante a venda do Passe, ele é a única oferta paga (`proAVenda`,
+  // lib/planos.ts). A data da venda vai no texto porque o e-mail continua na
+  // caixa de entrada depois dela.
+  const oferta = o.passeAVenda
+    ? `o <strong style="color: #1f2937;">${PASSE_NOME}</strong> libera tudo até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só. Ele está à venda até ${PASSE_VENDA_ATE_TEXTO}, direto no painel.`
+    : `conheça o plano <strong style="color: #1f2937;">Pro</strong> direto no painel.`
 
   return `<!DOCTYPE html>
 <html>
@@ -232,8 +541,7 @@ function buildWelcomeFreeHtml(o: {
       Ir pro meu painel
     </a>
     <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      Quando quiser questões ilimitadas e simulados completos da OAB (80 questões), conheça os planos
-      <strong style="color: #1f2937;">Pro</strong> e <strong style="color: #1f2937;">Aprovação</strong> direto no painel.
+      Quando quiser questões ilimitadas e simulados completos da OAB (80 questões), ${oferta}
     </p>
     <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
       Bons estudos!<br>
@@ -256,13 +564,13 @@ function buildPaymentFailedHtml(o: {
     <h1 style="margin: 0 0 8px 0; color: #b45309; font-size: 24px; font-weight: 700;">Sua última cobrança falhou</h1>
     <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 16px;">${o.greeting}</p>
     <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 15px; line-height: 1.6;">
-      Não conseguimos renovar sua assinatura do <strong style="color: #1f2937;">AprovaOAB</strong> —
-      normalmente é cartão vencido ou sem saldo no momento da cobrança.
+      Não conseguimos renovar sua assinatura do <strong style="color: #1f2937;">AprovaOAB</strong>.
+      Normalmente é cartão vencido, falta de saldo ou o Pix Automático cancelado no app do banco.
     </p>
     <div style="margin: 0 0 28px 0; padding: 16px; background-color: #fffbeb; border-left: 4px solid #f59e0b; border-radius: 0 8px 8px 0;">
       <p style="margin: 0; color: #1f2937; font-size: 14px; line-height: 1.6;">
         Seu acesso Pro <strong>continua ativo</strong> e vamos tentar cobrar de novo nos próximos dias.
-        Atualize seu cartão pra não perder o acesso.
+        Atualize a forma de pagamento pra não perder o acesso.
       </p>
     </div>
     <a href="${o.billingUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px;">
@@ -310,8 +618,8 @@ function buildLastPaymentAttemptHtml(o: {
       ${o.ctaLabel}
     </a>
     <p style="margin: 28px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      Prefere trocar o cartão pelo app? Está em
-      <a href="${o.billingUrl}" style="color: #10b981; font-weight: 600;">Perfil → Atualizar cartão</a>.
+      Prefere trocar a forma de pagamento pelo app? Está em
+      <a href="${o.billingUrl}" style="color: #10b981; font-weight: 600;">Perfil → Atualizar pagamento</a>.
     </p>
     <p style="margin: 20px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
       E se preferir não continuar no Pro, tudo bem: sua conta volta pro plano grátis e
@@ -330,14 +638,19 @@ function buildLastPaymentAttemptHtml(o: {
 // por cartão recusado quase nunca decidiu sair — tratar como churn e fechar a
 // porta com um "assine de novo" seria ler errado o que aconteceu. Também não
 // citamos preço, pela mesma razão do resto do produto: ele muda, e o e-mail fica.
+// Durante a venda do Passe, a opção é ele, a única oferta paga (`proAVenda`).
 function buildSubscriptionEndedHtml(o: {
   greeting: string
   dashboardUrl: string
   planosUrl: string
+  passeAVenda: boolean
 }): string {
   const featuresHtml = FREE_FEATURES
     .map((f) => `<li style="margin: 8px 0; color: #1f2937; padding-left: 24px; position: relative;"><span style="position: absolute; left: 0; color: #10b981; font-weight: bold;">✓</span> ${f}</li>`)
     .join("")
+  const volta = o.passeAVenda
+    ? `<a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">o ${PASSE_NOME}</a> libera tudo até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só e sem renovação. Ele está à venda até ${PASSE_VENDA_ATE_TEXTO}.`
+    : `<a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">é só reativar o Pro</a>.`
 
   return `<!DOCTYPE html>
 <html>
@@ -365,8 +678,7 @@ function buildSubscriptionEndedHtml(o: {
       Continuar estudando
     </a>
     <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      Quando quiser as questões ilimitadas e os simulados completos de volta,
-      <a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">é só reativar o Pro</a>.
+      Quando quiser as questões ilimitadas e os simulados completos de volta, ${volta}
     </p>
     <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
       Time AprovaOAB
@@ -536,10 +848,25 @@ function buildWelcomeHtml(o: {
   planoLabel: string
   features: string[]
   dashboardUrl: string
+  /** "8 de dezembro" quando é trial; null quando houve pagamento. */
+  testeAte: string | null
+  perfilUrl: string
 }): string {
   const featuresHtml = o.features
     .map((f) => `<li style="margin: 8px 0; color: #1f2937; padding-left: 24px; position: relative;"><span style="position: absolute; left: 0; color: #10b981; font-weight: bold;">✓</span> ${f}</li>`)
     .join("")
+
+  const abertura = o.testeAte
+    ? `Seu teste grátis do ${o.planoLabel} começou e vai até ${o.testeAte}. Você acabou de desbloquear:`
+    : "Seu pagamento foi confirmado e seu acesso completo já está ativo. Você acabou de desbloquear:"
+
+  const fimDoTeste = o.testeAte
+    ? `<p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
+      Para continuar no ${o.planoLabel} depois do teste, escolha Pix ou cartão no seu
+      <a href="${o.perfilUrl}" style="color: #10b981; font-weight: 600;">perfil</a> até ${o.testeAte}.
+      Se não escolher, sua conta volta ao plano grátis sozinha, sem cobrança.
+    </p>`
+    : ""
 
   return `<!DOCTYPE html>
 <html>
@@ -549,7 +876,7 @@ function buildWelcomeHtml(o: {
     <h1 style="margin: 0 0 8px 0; color: #10b981; font-size: 28px; font-weight: 700;">Bem-vindo ao plano ${o.planoLabel}!</h1>
     <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 16px;">${o.greeting}</p>
     <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 15px; line-height: 1.6;">
-      Seu pagamento foi confirmado e seu acesso completo já está ativo. Você acabou de desbloquear:
+      ${abertura}
     </p>
     <ul style="margin: 0 0 32px 0; padding: 0; list-style: none;">
       ${featuresHtml}
@@ -557,6 +884,7 @@ function buildWelcomeHtml(o: {
     <a href="${o.dashboardUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px;">
       Ir pro meu painel
     </a>
+    ${fimDoTeste}
     <p style="margin: 32px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
       Bons estudos!<br>
       Time AprovaOAB

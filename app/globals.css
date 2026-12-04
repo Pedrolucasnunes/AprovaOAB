@@ -1340,7 +1340,8 @@ body[data-modo-prova] [data-chrome='dashboard'] {
     --p3d-ry: -26deg;
     --p3d-z: -160px;
   }
-  /* Vem de mais fundo: usado no Pro, pra ele "subir" depois do Grátis. */
+  /* Vem de mais fundo: usado no plano em destaque (o Pro, ou o Passe durante a
+     venda), pra ele "subir" junto do Grátis. */
   .p3d-fundo {
     --p3d-z: -220px;
   }

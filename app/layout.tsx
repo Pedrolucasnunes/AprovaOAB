@@ -47,10 +47,11 @@ const SITE_JSON_LD = [
     applicationCategory: "EducationalApplication",
     operatingSystem: "Web",
     url: APP_URL,
-    offers: [
-      { "@type": "Offer", name: "Grátis", price: "0", priceCurrency: "BRL" },
-      { "@type": "Offer", name: "Pro", price: "19", priceCurrency: "BRL" },
-    ],
+    // Só o plano grátis, em qualquer data. A oferta paga muda com o calendário
+    // (o Passe 48º durante a venda, o Pro depois), e este bloco sai igual em
+    // todas as páginas. Um preço pago aqui pode aparecer na busca, e quem
+    // chegasse por ele encontraria outra oferta na vitrine.
+    offers: { "@type": "Offer", name: "Grátis", price: "0", priceCurrency: "BRL" },
   },
 ]
 

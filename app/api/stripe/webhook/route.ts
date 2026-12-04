@@ -10,6 +10,7 @@ import {
   lembrarFimDoTeste,
   avisarPixAutomaticoCancelado,
   desligarPixAutomatico,
+  anularFaturaDoCancelamento,
 } from "@/lib/services/assinatura"
 import { salvarFormaDePagamento } from "@/lib/services/forma-de-pagamento"
 import { liberarPasse } from "@/lib/services/passe"
@@ -98,6 +99,8 @@ export async function POST(req: NextRequest) {
         // fim do período pago, e isso chega como `updated`.
         if (event.type === "customer.subscription.deleted") {
           await desligarPixAutomatico(idDe(atual.customer), atual.id, event.id)
+          // Cancelada por falha, a fatura em aberto ainda cobraria sem devolver nada.
+          await anularFaturaDoCancelamento(atual, event.id)
         }
         break
       }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 import { stripe, assinaturaDaFatura, idDe, PRODUTO_PASSE } from "@/lib/stripe"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { sendPaymentFailedEmail, sendLastPaymentAttemptEmail } from "@/lib/email"
+import { sendPaymentFailedEmail } from "@/lib/email"
 import {
   sincronizarAssinatura,
   ativarAssinaturaDoCheckout,
@@ -135,26 +135,31 @@ export async function POST(req: NextRequest) {
         if (!alunos?.length) break
 
         // `invoice.payment_failed` dispara a CADA retentativa, e a quantidade NÃO é
-        // fixa — quem decide é o Smart Retries, por cartão e por cliente. Medido
-        // nesta conta (ago/2026): uma fatura chegou a `attempt_count = 9`, outra
-        // estava em 2. Escrever em todas seria spam; escrever só na primeira deixa
-        // o aluno sem aviso justamente quando ainda dava pra salvar. Então são dois
-        // momentos, e só dois:
+        // fixa: quem decide é o Smart Retries, por cartão e por cliente. Escrever
+        // em todas seria spam. Este evento só avisa na 1ª falha, que é quando
+        // ainda dá para salvar a assinatura:
         //
-        //   1ª falha  -> "sua cobrança falhou, o acesso continua, vamos tentar de novo"
-        //   última    -> "não vamos tentar mais; ainda dá pra regularizar"
+        //   1ª falha                       -> "sua cobrança falhou, o acesso continua"
+        //   retentativas do meio           -> nada
+        //   falha que encerra as tentativas -> nada AQUI
         //
-        // `next_payment_attempt === null` é o que identifica a última: a Stripe
-        // zera esse campo quando não há mais retentativa agendada. É melhor do que
-        // comparar `attempt_count` com um número fixo — o calendário do Smart
-        // Retries muda sozinho, e um literal aqui envelheceria em silêncio.
+        // A falha que encerra as tentativas é a de `next_payment_attempt === null`
+        // (a Stripe zera o campo quando não há mais retentativa agendada; comparar
+        // `attempt_count` com um número fixo envelheceria em silêncio). Nela a
+        // Stripe JÁ cancelou a assinatura: medido na área de teste em dez/2026,
+        // com relógio de teste, o `customer.subscription.deleted` sai no mesmo
+        // segundo desta falha. Quem avisa é o `deleted`, com o e-mail de fim do
+        // acesso, que leva à tela de assinatura. Um aviso de "última chance" com o
+        // link da fatura levaria a pagar uma fatura que a Stripe ainda cobra, mas
+        // que não devolve a assinatura: cancelada não volta (também medido).
         //
-        // A ordem importa: se as retentativas estiverem desligadas, a 1ª falha JÁ É
-        // a última, e o aviso certo é o de última chance.
-        const email = invoice.customer_email
-        const firstName = invoice.customer_name ? invoice.customer_name.split(" ")[0] : null
-        const ultimaTentativa = invoice.next_payment_attempt === null
+        // Sem retentativa, a 1ª falha JÁ É a que encerra: é o caso do Pix
+        // Automático, que não tem nova tentativa. Por isso o teste do `null` vem
+        // antes do da 1ª falha, e o aluno do Pix recebe só o fim do acesso.
+        if (invoice.next_payment_attempt === null) break
+        if (invoice.attempt_count !== 1) break
 
+        const email = invoice.customer_email
         if (!email) {
           logWarning("invoice.payment_failed sem customer_email, pulando email de cobrança", {
             area: "stripe-webhook",
@@ -162,17 +167,10 @@ export async function POST(req: NextRequest) {
             event_id: event.id,
             attempt_count: invoice.attempt_count,
           })
-        } else if (ultimaTentativa) {
-          await sendLastPaymentAttemptEmail({
-            toEmail: email,
-            firstName,
-            // Link do Stripe pra pagar a fatura em aberto direto, sem passar pelo
-            // login. Na última chance, cada passo a mais é gente que desiste no meio.
-            invoiceUrl: invoice.hosted_invoice_url ?? null,
-          })
-        } else if (invoice.attempt_count === 1) {
-          await sendPaymentFailedEmail({ toEmail: email, firstName })
+          break
         }
+        const firstName = invoice.customer_name ? invoice.customer_name.split(" ")[0] : null
+        await sendPaymentFailedEmail({ toEmail: email, firstName })
         break
       }
     }

@@ -33,14 +33,16 @@ import { getTrialState, isTrialEnabledClient, type TrialUser } from "@/lib/trial
 // sem passar pelo trial. As paredes, o perfil e os botões da landing (via
 // proxy) chegam aqui.
 //
-// Enquanto o Passe 48º está à venda (`PASSE_VENDA_ATE`), ele é a oferta
-// principal e o Pro mensal vem como segunda opção. Depois, a página volta a
-// ser só a do Pro.
+// Enquanto o Passe 48º está à venda (`PASSE_VENDA_ATE`), ele é a única oferta
+// da página: o Pro mensal e o teste grátis dele só voltam depois do fim da
+// venda (`proAVenda`, lib/planos.ts), e aí a página volta a ser a do Pro. Quem
+// já assina, ou está no teste, cuida da assinatura no perfil, que não passa
+// por aqui.
 
 type Situacao =
   | { tipo: "carregando" }
   /** Pode comprar o Passe. `de` diz de onde vem, para os avisos certos. */
-  | { tipo: "passe"; de: "livre" | "em_teste" | "assinatura_acabando"; trialDisponivel: boolean }
+  | { tipo: "passe"; de: "livre" | "em_teste" | "assinatura_acabando" }
   /** Fora da venda do Passe, no grátis: a página do Pro. */
   | { tipo: "pro"; trialDisponivel: boolean }
   | { tipo: "tem_passe"; ate: string }
@@ -84,7 +86,7 @@ export default function AssinarPage() {
       } else if (doPasse === "assina") {
         setSituacao({ tipo: "ja_assina", emTeste: false })
       } else if (passeAVenda()) {
-        setSituacao({ tipo: "passe", de: doPasse, trialDisponivel })
+        setSituacao({ tipo: "passe", de: doPasse })
       } else if (doPasse === "livre") {
         setSituacao({ tipo: "pro", trialDisponivel })
       } else {
@@ -196,8 +198,8 @@ export default function AssinarPage() {
           </p>
         </div>
 
-        <CartaoPro principal />
-        <AvisoPixAutomatico principal />
+        <CartaoPro />
+        <AvisoPixAutomatico />
 
         <div className="flex flex-col gap-3">
           <Button size="lg" onClick={() => abrirPagamento("pro")} disabled={abrindo !== null} className="w-full gap-2">
@@ -217,7 +219,7 @@ export default function AssinarPage() {
     )
   }
 
-  // Passe à venda: ele primeiro, o Pro mensal depois.
+  // Passe à venda: é a única oferta da página.
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       {voltar}
@@ -225,7 +227,7 @@ export default function AssinarPage() {
       <div>
         <h1 className="text-3xl font-extrabold text-foreground">{PASSE_NOME}</h1>
         <p className="mt-2 text-muted-foreground">
-          Tudo do Pro até {PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.
+          Acesso completo até {PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.
         </p>
       </div>
 
@@ -274,45 +276,6 @@ export default function AssinarPage() {
           </div>
         </CardContent>
       </Card>
-
-      {situacao.de === "livre" ? (
-        <div className="space-y-4">
-          <h2 className="text-lg font-bold text-foreground">Prefere pagar por mês?</h2>
-          <CartaoPro />
-          <AvisoPixAutomatico />
-          <div className="flex flex-col gap-3">
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => abrirPagamento("pro")}
-              disabled={abrindo !== null}
-              className="w-full gap-2"
-            >
-              {abrindo === "pro" ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Abrindo o pagamento...
-                </>
-              ) : (
-                <>Assinar o Pro por {PRECO_PRO} por mês</>
-              )}
-            </Button>
-            {situacao.trialDisponivel && linkDoTeste}
-          </div>
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              {situacao.de === "em_teste"
-                ? `Prefere continuar no Pro, por ${PRECO_PRO} por mês? Escolha Pix ou cartão no seu perfil.`
-                : "Prefere voltar a assinar o Pro? Dá para reativar no seu perfil."}
-            </p>
-            <Button asChild variant="outline" className="shrink-0">
-              <Link href="/dashboard/perfil">Ir para o perfil</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
     </div>
   )
 }
@@ -326,10 +289,9 @@ function ItemDaLista({ children }: { children: ReactNode }) {
   )
 }
 
-/** `principal`: o Pro é a oferta da página (fora da venda do Passe). */
-function CartaoPro({ principal = false }: { principal?: boolean }) {
+function CartaoPro() {
   return (
-    <Card className={principal ? "border-primary/30" : undefined}>
+    <Card className="border-primary/30">
       <CardHeader>
         <div className="flex flex-wrap items-baseline gap-2">
           <span className="text-4xl font-extrabold text-foreground">{PRECO_PRO}</span>
@@ -346,9 +308,9 @@ function CartaoPro({ principal = false }: { principal?: boolean }) {
   )
 }
 
-function AvisoPixAutomatico({ principal = false }: { principal?: boolean }) {
+function AvisoPixAutomatico() {
   return (
-    <Card className={principal ? "border-primary/30 bg-primary/5" : "bg-muted/30"}>
+    <Card className="border-primary/30 bg-primary/5">
       <CardContent className="flex items-start gap-3 p-6">
         <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="space-y-1">

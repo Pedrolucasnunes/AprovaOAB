@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/limite-diario"
 import { getClientUser } from "@/lib/auth-client"
 import { type DiasNoTeto } from "@/lib/limite-diario"
+import { isTrialEnabledClient } from "@/lib/trial"
 
 type Modo = "resolver" | "explorar"
 
@@ -279,7 +280,7 @@ export default function QuestoesPage() {
   const [trialUsed, setTrialUsed] = useState(false)
 
   const trialDisponivel =
-    process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true" && plano === "free" && !trialUsed
+    isTrialEnabledClient() && plano === "free" && !trialUsed
 
   // Tempo por questão — alimenta o filtro de baixa confiança (< 3s) no cálculo
   // do desempenho por matéria. Mapa por id, não um timestamp só: no modo

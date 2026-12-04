@@ -15,11 +15,14 @@ import { parseDbDate } from "@/lib/datas"
 import {
   PASSE_NOME,
   PASSE_VENDA_ATE_TEXTO,
+  PRECO_PASSE_CENTAVOS,
   dataPorExtenso,
   passeAVenda,
   podeComprarPasse,
   situacaoDoPasse,
 } from "@/lib/planos"
+
+const INDISPONIVEL = "A compra está indisponível agora. Tente de novo em alguns minutos."
 
 /**
  * Compra do Passe 48º: Checkout em modo pagamento (pagamento único), com Pix ou
@@ -50,17 +53,17 @@ export async function POST(req: NextRequest) {
       Sentry.captureException(new Error("STRIPE_PRICE_PASSE ausente do env"), {
         tags: { area: "stripe-passe" },
       })
-      return NextResponse.json(
-        { error: "A compra está indisponível agora. Tente de novo em alguns minutos." },
-        { status: 500 },
-      )
+      return NextResponse.json({ error: INDISPONIVEL }, { status: 500 })
     }
 
-    const { data: linha, error: erroLinha } = await supabaseAdmin
-      .from("users")
-      .select("stripe_customer_id, email, plano, subscription_status, cancel_at_period_end, acesso_ate")
-      .eq("id", user.id)
-      .single()
+    const [{ data: linha, error: erroLinha }, precoConfere] = await Promise.all([
+      supabaseAdmin
+        .from("users")
+        .select("stripe_customer_id, email, plano, subscription_status, cancel_at_period_end, acesso_ate")
+        .eq("id", user.id)
+        .single(),
+      precoDoPasseConfere(STRIPE_PRICE_PASSE),
+    ])
     if (erroLinha) throw erroLinha
 
     const situacao = situacaoDoPasse(linha)
@@ -70,6 +73,13 @@ export async function POST(req: NextRequest) {
           ? `Você já tem o ${PASSE_NOME}, com acesso a tudo até ${dataPorExtenso(parseDbDate(linha.acesso_ate!))}.`
           : "Você já tem acesso ao Pro pela sua assinatura. Os detalhes estão no seu perfil."
       return NextResponse.json({ error: message, jaTemAcesso: true }, { status: 400 })
+    }
+
+    if (!precoConfere) {
+      Sentry.captureException(new Error("STRIPE_PRICE_PASSE não confere com PRECO_PASSE_CENTAVOS"), {
+        tags: { area: "stripe-passe" },
+      })
+      return NextResponse.json({ error: INDISPONIVEL }, { status: 500 })
     }
 
     const customerId = await ensureStripeCustomer(user.id, linha.email, linha.stripe_customer_id)
@@ -108,6 +118,33 @@ export async function POST(req: NextRequest) {
       { status: 500 },
     )
   }
+}
+
+/** O preço que já conferiu, por instância da função. Ver `precoDoPasseConfere`. */
+let precoConferido: string | null = null
+
+/**
+ * O preço da Stripe é o que a tela promete (`PRECO_PASSE_CENTAVOS`)? Preço na
+ * Stripe não muda de valor: mudar o do Passe é criar um preço novo e trocar
+ * `STRIPE_PRICE_PASSE` no Vercel. Se a troca ficar para trás, a compra cobraria
+ * um valor diferente do que a landing e a tela de assinatura mostram, e é isso
+ * que esta conferência impede.
+ *
+ * Só o acerto fica guardado, e pode ficar: valor, moeda e tipo de um preço não
+ * mudam depois de criado, e um preço arquivado depois da conferência a própria
+ * Stripe recusa ao abrir a sessão. A recusa não fica guardada, para a venda
+ * voltar sozinha se o preço arquivado por engano for reativado no painel.
+ */
+async function precoDoPasseConfere(priceId: string): Promise<boolean> {
+  if (precoConferido === priceId) return true
+  const preco = await stripe.prices.retrieve(priceId)
+  const confere =
+    preco.active &&
+    preco.currency === "brl" &&
+    preco.type === "one_time" &&
+    preco.unit_amount === PRECO_PASSE_CENTAVOS
+  if (confere) precoConferido = priceId
+  return confere
 }
 
 /**

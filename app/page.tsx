@@ -40,10 +40,11 @@ export const metadata: Metadata = {
 // (`x-nextjs-prerender: 1`) — é o mesmo padrão de `/questoes` (86400).
 // `force-dynamic` está fora de questão aqui: a landing é a porta do SEO.
 //
-// O mesmo `revalidate` tira o Passe 48º da seção de planos depois do fim da
-// venda (`PASSE_VENDA_ATE`, lib/planos.ts): a decisão é tomada aqui, no
-// servidor, a cada refação da página, e não no navegador. Na pior hora a
-// landing mostra o Passe até uma hora a mais; a rota de compra recusa na hora.
+// O mesmo `revalidate` troca o Passe 48º pelo Pro na seção de planos e no FAQ
+// depois do fim da venda (`PASSE_VENDA_ATE`, lib/planos.ts): a decisão é
+// tomada aqui, no servidor, a cada refação da página, e não no navegador. Na
+// pior hora a landing mostra o Passe até uma hora a mais; a rota de compra
+// recusa na hora.
 export const revalidate = 3600
 
 // Landing com mix claro/escuro fixo (igual ao preview): cada seção define o
@@ -51,6 +52,8 @@ export const revalidate = 3600
 // `force-light` pina os tokens claros pra landing não herdar o `.dark` do tema do
 // sistema — o app logado segue com o seletor de tema normalmente.
 export default function HomePage() {
+  // Uma leitura só: a seção de planos e o FAQ nunca discordam na virada.
+  const emVenda = passeAVenda()
   return (
     <div id="top" className="force-light bg-background">
       <Header />
@@ -68,8 +71,8 @@ export default function HomePage() {
         <Depoimentos />
         <FreeQuestions />
         <Newsletter />
-        <Pricing passeAVenda={passeAVenda()} />
-        <Faq />
+        <Pricing passeAVenda={emVenda} />
+        <Faq passeAVenda={emVenda} />
         <FinalCta />
       </main>
       <Footer />

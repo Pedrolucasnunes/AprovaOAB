@@ -29,6 +29,7 @@ import { PAREDE_CTA_CLICADO, trackClient } from "@/lib/events-client"
 import { resumirSessao, type DiasNoTeto } from "@/lib/limite-diario"
 import { META_APROVACAO, classificarTaxa, taxaLabel, metaTextColor } from "@/lib/metrics"
 import { PASSE_NOME, passeAVenda } from "@/lib/planos"
+import { isTrialEnabledClient } from "@/lib/trial"
 
 const treinoOptions = [
   { value: "5",  label: "5",  description: "Sessão focada (5-8 min)" },
@@ -133,7 +134,7 @@ function TreinoPageInner() {
   const [diagnosticoCompleto, setDiagnosticoCompleto] = useState(false)
 
   const trialDisponivel =
-    process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true" && plano === "free" && !trialUsed
+    isTrialEnabledClient() && plano === "free" && !trialUsed
 
   const [treinoAtivo, setTreinoAtivo] = useState<TreinoAtivo | null>(null)
   const [iniciando, setIniciando] = useState(false)
@@ -694,7 +695,7 @@ function TreinoPageInner() {
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {passeAVenda()
-                  ? `Ajuste automático e revisão dinâmica vêm com o ${PASSE_NOME} e com o Pro.`
+                  ? `Ajuste automático e revisão dinâmica vêm com o ${PASSE_NOME}.`
                   : "Ajuste automático e revisão dinâmica vêm com o Pro."}
               </p>
               <Link

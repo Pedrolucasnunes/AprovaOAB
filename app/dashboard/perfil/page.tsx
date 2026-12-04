@@ -15,7 +15,7 @@ import { whatsappSupportUrl } from "@/lib/support"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import Link from "next/link"
-import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAtivo, planoDeAcesso } from "@/lib/planos"
+import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAVenda, passeAtivo, planoDeAcesso } from "@/lib/planos"
 import { parseDbDate } from "@/lib/datas"
 import { getTrialState, isTrialEnabledClient, type TrialUser } from "@/lib/trial"
 import { fotoDoPerfil, iniciaisDoNome } from "@/lib/avatar"
@@ -427,7 +427,15 @@ export default function PerfilPage() {
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · Sem simulados</p>
                       </div>
-                      {trialState.type === "eligible" ? (
+                      {/* Durante a venda do Passe ele é a única oferta paga, e o
+                          teste do Pro nem chega a ser elegível (`proAVenda`). */}
+                      {passeAVenda() ? (
+                        <Button asChild className="shrink-0">
+                          <Link href="/dashboard/assinar" className="gap-1.5">
+                            Ver o {PASSE_NOME} <ArrowRight className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      ) : trialState.type === "eligible" ? (
                         <Button asChild className="shrink-0">
                           <Link href="/dashboard/perfil/trial" className="gap-1.5">
                             <Sparkles className="h-4 w-4" /> Testar Pro 7 dias grátis

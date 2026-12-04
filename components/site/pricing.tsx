@@ -72,9 +72,10 @@ const PRO: Plan = {
 };
 
 /**
- * Enquanto o Passe 48º está à venda, ele vem primeiro e com o destaque, o Pro
- * mensal vira a segunda opção e o Grátis fecha a fila. A data do fim da venda
- * mora em `lib/planos.ts`; a página decide no servidor e passa `passeAVenda`.
+ * Enquanto o Passe 48º está à venda, ele é a única oferta paga: vem primeiro,
+ * com o destaque, e o Grátis fecha a fila. O Pro mensal não aparece até o fim
+ * da venda (`proAVenda`, lib/planos.ts). A página decide no servidor e passa
+ * `passeAVenda`.
  */
 const PASSE: Plan = {
   name: PASSE_NOME,
@@ -82,28 +83,20 @@ const PASSE: Plan = {
   price: PRECO_PASSE,
   period: "pagamento único",
   note: `À venda até ${PASSE_VENDA_ATE_TEXTO}`,
-  description: `Tudo do Pro até ${PASSE_ACESSO_ATE_TEXTO}, pagando uma vez só. Sem assinatura e sem renovação.`,
+  // Sem "Tudo do Pro": com o Pro fora da vitrine, o nome não diria nada a quem
+  // chega agora. O que o Passe inclui está na lista logo abaixo.
+  description: `Acesso completo até ${PASSE_ACESSO_ATE_TEXTO}, pagando uma vez só. Sem assinatura e sem renovação.`,
   features: [...RECURSOS_PRO, "Tudo do Grátis"],
   cta: "Comprar o Passe",
-  // Logado, o proxy manda direto para /dashboard/assinar, onde o Passe é o
-  // primeiro. Sem conta, a pessoa se cadastra (ou entra) e cai na mesma tela,
+  // Logado, o proxy manda direto para /dashboard/assinar, onde o Passe é a
+  // oferta. Sem conta, a pessoa se cadastra (ou entra) e cai na mesma tela,
   // sem passar pelo painel: ver lib/destino-apos-entrar.ts.
   href: "/cadastro?plano=passe",
   featured: true,
 };
 
 function planosDaVitrine(passeAVenda: boolean): Plan[] {
-  if (!passeAVenda) return [GRATIS, PRO];
-  return [
-    PASSE,
-    {
-      ...PRO,
-      badge: undefined,
-      featured: false,
-      description: "Prefere pagar por mês? O mesmo acesso, sem data para acabar e sem fidelidade.",
-    },
-    GRATIS,
-  ];
+  return passeAVenda ? [PASSE, GRATIS] : [GRATIS, PRO];
 }
 
 function PlanCard({ plan }: { plan: Plan }) {
@@ -181,7 +174,6 @@ function PlanCard({ plan }: { plan: Plan }) {
 
 export function Pricing({ passeAVenda }: { passeAVenda: boolean }) {
   const planos = planosDaVitrine(passeAVenda);
-  const tres = planos.length === 3;
 
   return (
     <section id="planos" className="scroll-mt-20 bg-night py-24 sm:py-28">
@@ -198,29 +190,22 @@ export function Pricing({ passeAVenda }: { passeAVenda: boolean }) {
             }
             lead={
               passeAVenda
-                ? "O Passe não renova sozinho. Se preferir pagar por mês, o Pro você cancela quando quiser, e o plano grátis existe de verdade."
+                ? "O Passe não renova sozinho, e o plano grátis existe de verdade."
                 : "O plano grátis existe de verdade, e o Pro você cancela quando quiser, direto na plataforma."
             }
           />
         </Reveal>
 
-        <div
-          className={cn(
-            "mx-auto mt-16 grid items-stretch gap-6 lg:gap-8",
-            tres ? "max-w-5xl lg:grid-cols-3" : "max-w-3xl lg:grid-cols-2"
-          )}
-        >
+        <div className="mx-auto mt-16 grid max-w-3xl items-stretch gap-6 lg:grid-cols-2 lg:gap-8">
           {planos.map((plan, i) => (
             <Reveal key={plan.name} delay={i * 0.07} className="h-full">
               <div
                 className={cn(
                   "p3d-entra h-full",
-                  // Leque em direção ao centro; com três, o do meio vem de frente.
-                  i === 0
-                    ? "p3d-esq"
-                    : tres && i === 1
-                      ? "p3d-fundo"
-                      : "p3d-dir p3d-fundo"
+                  // Leque em direção ao centro, e o plano em destaque vem de
+                  // mais fundo, de qualquer lado em que esteja.
+                  i === 0 ? "p3d-esq" : "p3d-dir",
+                  plan.featured && "p3d-fundo"
                 )}
               >
                 <PlanCard plan={plan} />
@@ -231,7 +216,7 @@ export function Pricing({ passeAVenda }: { passeAVenda: boolean }) {
 
         <p className="mt-12 text-center font-mono text-xs text-night-muted">
           {passeAVenda
-            ? "Preços em reais · Passe sem renovação · Pro sem fidelidade"
+            ? "Preços em reais · pagamento único · sem renovação"
             : "Preços em reais · sem fidelidade · cancele quando quiser"}
         </p>
       </div>

@@ -7,7 +7,14 @@ import { rateLimit } from "@/lib/rate-limit"
 import { isTrialEnabled, TRIAL_DAYS } from "@/lib/trial"
 import { APP_URL } from "@/lib/app-url"
 import { parseDbDate } from "@/lib/datas"
-import { PASSE_NOME, dataPorExtenso, passeAtivo } from "@/lib/planos"
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  dataPorExtenso,
+  passeAtivo,
+  proAVenda,
+} from "@/lib/planos"
 
 export async function POST(req: NextRequest) {
   try {
@@ -56,6 +63,20 @@ export async function POST(req: NextRequest) {
           ? `Você já tem o plano ${planoLabel} ativo. Para cancelar ou alterar a forma de pagamento, acesse "Gerenciar assinatura" no seu perfil.`
           : `Você já tem o plano ${planoLabel} ativo. Para trocar de plano, acesse "Gerenciar assinatura" no seu perfil.`
       return NextResponse.json({ error: message }, { status: 400 })
+    }
+
+    // Durante a venda do Passe, ele é a única oferta paga: esta rota não abre
+    // assinatura nova nem teste do Pro (`proAVenda`, lib/planos.ts). As telas já
+    // não mostram o Pro; isto vale para aba antiga e chamada direta. Quem já
+    // assina não passa por aqui: a forma de pagamento e o portal têm rotas
+    // próprias.
+    if (!proAVenda()) {
+      return NextResponse.json(
+        {
+          error: `Até ${PASSE_VENDA_ATE_TEXTO}, a oferta é o ${PASSE_NOME}, com tudo liberado até ${PASSE_ACESSO_ATE_TEXTO} e um pagamento só.`,
+        },
+        { status: 400 },
+      )
     }
 
     const wantsTrial = trial === true

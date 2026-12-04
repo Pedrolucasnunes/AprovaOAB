@@ -84,16 +84,22 @@ export const RECURSOS_PRO = [
 
 export const PASSE_NOME = "Passe 48º"
 
-/** O que a Stripe cobra é `STRIPE_PRICE_PASSE`; este é o valor exibido. */
-export const PRECO_PASSE_CENTAVOS = 5700
+/**
+ * O valor exibido. Quem cobra é `STRIPE_PRICE_PASSE`, e a rota de compra
+ * recusa a venda se o preço da Stripe não for este valor: preço na Stripe não
+ * muda de valor, então mudar aqui é criar um preço novo no painel e trocar o
+ * env no Vercel. Sem a conferência, esquecer a troca cobraria um valor
+ * diferente do que a tela promete.
+ */
+export const PRECO_PASSE_CENTAVOS = 4700
 export const PRECO_PASSE = formatarBRL(PRECO_PASSE_CENTAVOS)
 
 /**
- * Fim da VENDA: 09/01/2027, 23:59:59 em Brasília. Depois disso o Passe some da
- * landing, das paredes e da tela de assinatura, o Pro mensal volta a ser a
- * oferta principal e a rota de compra recusa. Para estender ou encurtar a
- * venda, mude só esta data (e faça o deploy): todas as telas e a rota leem
- * daqui.
+ * Fim da VENDA: 09/01/2027, 23:59:59 em Brasília. Até lá o Passe é a única
+ * oferta paga (ver `proAVenda`). Depois, o Passe some da landing, das paredes
+ * e da tela de assinatura, o Pro mensal volta a ser a oferta e a rota de
+ * compra do Passe recusa. Para estender ou encurtar a venda, mude só esta data
+ * (e faça o deploy): todas as telas e as rotas leem daqui.
  *
  * A landing é pré-renderizada e se refaz de hora em hora (`revalidate` em
  * app/page.tsx), então ela pode mostrar o Passe por até uma hora depois do
@@ -110,6 +116,19 @@ export const PASSE_ACESSO_ATE = new Date("2027-01-31T23:59:59-03:00")
 /** O Passe ainda está à venda? */
 export function passeAVenda(agora: Date = new Date()): boolean {
   return agora.getTime() <= PASSE_VENDA_ATE.getTime()
+}
+
+/**
+ * O Pro mensal está à venda? Só depois da venda do Passe. Enquanto ela dura, o
+ * Passe é a única oferta paga (decisão de dez/2026): o Pro e o teste grátis
+ * dele, que vira o Pro mensal, não aparecem na landing, nas paredes, no perfil
+ * nem na tela de assinatura, e `/api/stripe/checkout` não abre assinatura nova.
+ *
+ * Quem já assina segue igual: perfil, portal e troca de forma de pagamento não
+ * passam por aqui. O mesmo vale para quem já estava no teste.
+ */
+export function proAVenda(agora: Date = new Date()): boolean {
+  return !passeAVenda(agora)
 }
 
 /** `acesso_ate` do banco ainda no futuro. Nulo, vazio ou inválido não libera. */

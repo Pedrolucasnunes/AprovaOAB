@@ -76,7 +76,7 @@ const ROTAS: Record<Destino, string> = {
   // devolvia ao painel: a parede vendia um upgrade que não abria. O destino
   // continua se chamando `planos` no evento para a métrica não quebrar.
   planos: "/dashboard/assinar",
-  // Mesma página: com o Passe à venda, ele é o primeiro dela. O destino
+  // Mesma página: com o Passe à venda, ele é a única oferta dela. O destino
   // próprio separa, no evento, quem clicou pelo Passe.
   passe: "/dashboard/assinar",
   questoes: "/dashboard/questoes",

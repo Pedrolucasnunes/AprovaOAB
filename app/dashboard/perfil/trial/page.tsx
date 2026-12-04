@@ -12,28 +12,33 @@ import {
 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { getClientUser } from "@/lib/auth-client"
-import { PASSE_NOME, PRECO_PRO, dataPorExtenso, passeAtivo } from "@/lib/planos"
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  PRECO_PRO,
+  dataPorExtenso,
+  passeAVenda,
+  passeAtivo,
+} from "@/lib/planos"
+import { isTrialEnabledClient } from "@/lib/trial"
 import { parseDbDate } from "@/lib/datas"
 import { toast } from "sonner"
 import Link from "next/link"
 
-const TRIAL_ENABLED = process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true"
 const TRIAL_DAYS = 7
+
+/** `verPasse`: o botão leva à compra do Passe, em vez de voltar ao perfil. */
+type Bloqueio = { titulo: string; texto: string; verPasse?: boolean }
 
 export default function TrialPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [iniciando, setIniciando] = useState(false)
-  const [bloqueio, setBloqueio] = useState<string | null>(null)
+  const [bloqueio, setBloqueio] = useState<Bloqueio | null>(null)
 
   useEffect(() => {
     async function init() {
-      if (!TRIAL_ENABLED) {
-        setBloqueio("O trial está temporariamente indisponível.")
-        setLoading(false)
-        return
-      }
-
       const user = await getClientUser()
       if (!user) {
         router.replace("/login")
@@ -46,16 +51,28 @@ export default function TrialPage() {
         .eq("id", user.id)
         .single()
 
+      const indisponivel = "Trial indisponível"
       // Com o Passe no prazo o aluno já tem tudo; o teste viraria uma
       // assinatura cobrando pelo mesmo período. A rota de checkout também recusa.
       if (passeAtivo(data?.acesso_ate)) {
-        setBloqueio(
-          `Você já tem o ${PASSE_NOME}, com acesso a tudo até ${dataPorExtenso(parseDbDate(data!.acesso_ate))}.`,
-        )
+        setBloqueio({
+          titulo: indisponivel,
+          texto: `Você já tem o ${PASSE_NOME}, com acesso a tudo até ${dataPorExtenso(parseDbDate(data!.acesso_ate))}.`,
+        })
       } else if (data?.plano && data.plano !== "free") {
-        setBloqueio("Você já tem um plano ativo.")
+        setBloqueio({ titulo: indisponivel, texto: "Você já tem um plano ativo." })
+      } else if (passeAVenda()) {
+        // Durante a venda do Passe o teste do Pro não é oferecido (`proAVenda`,
+        // lib/planos.ts). Quem chega aqui por link antigo vê a oferta que vale.
+        setBloqueio({
+          titulo: `Até ${PASSE_VENDA_ATE_TEXTO}, a oferta é o ${PASSE_NOME}`,
+          texto: `Enquanto a venda do Passe estiver aberta, o teste grátis do Pro não está disponível. O ${PASSE_NOME} libera tudo até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.`,
+          verPasse: true,
+        })
+      } else if (!isTrialEnabledClient()) {
+        setBloqueio({ titulo: indisponivel, texto: "O trial está temporariamente indisponível." })
       } else if (data?.trial_used) {
-        setBloqueio("Você já utilizou seu período de trial.")
+        setBloqueio({ titulo: indisponivel, texto: "Você já utilizou seu período de trial." })
       }
 
       setLoading(false)
@@ -100,13 +117,21 @@ export default function TrialPage() {
         </Button>
         <Card>
           <CardHeader>
-            <CardTitle>Trial indisponível</CardTitle>
-            <CardDescription>{bloqueio}</CardDescription>
+            <CardTitle>{bloqueio.titulo}</CardTitle>
+            <CardDescription>{bloqueio.texto}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button asChild>
-              <Link href="/dashboard/perfil">Voltar ao perfil</Link>
-            </Button>
+            {bloqueio.verPasse ? (
+              <Button asChild>
+                <Link href="/dashboard/assinar">
+                  Ver o {PASSE_NOME} <ArrowRight className="h-4 w-4 ml-1" />
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href="/dashboard/perfil">Voltar ao perfil</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>

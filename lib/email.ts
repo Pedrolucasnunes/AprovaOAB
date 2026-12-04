@@ -2,7 +2,14 @@ import { Resend } from "resend"
 import { logError, logWarning } from "@/lib/logger"
 import { APP_URL } from "@/lib/app-url"
 import { TZ_BRASIL } from "@/lib/datas"
-import { PASSE_NOME, dataPorExtenso, formatarBRL } from "@/lib/planos"
+import {
+  PASSE_ACESSO_ATE_TEXTO,
+  PASSE_NOME,
+  PASSE_VENDA_ATE_TEXTO,
+  dataPorExtenso,
+  formatarBRL,
+  passeAVenda,
+} from "@/lib/planos"
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 const FROM = "AprovaOAB <oi@aprovaoab.app.br>"
@@ -92,7 +99,7 @@ export async function sendWelcomeFreeEmail(opts: {
       from: FROM,
       to: opts.toEmail,
       subject: "Bem-vindo ao AprovaOAB! 🎉",
-      html: buildWelcomeFreeHtml({ greeting, dashboardUrl }),
+      html: buildWelcomeFreeHtml({ greeting, dashboardUrl, passeAVenda: passeAVenda() }),
     })
   } catch (err) {
     logError(err, { area: "email", phase: "send-welcome-free" })
@@ -218,6 +225,7 @@ export async function sendSubscriptionEndedEmail(opts: {
         dashboardUrl: `${APP_URL}/dashboard`,
         // Direto na assinatura: sem sessão, o proxy pede login e volta para cá.
         planosUrl: `${APP_URL}/dashboard/assinar`,
+        passeAVenda: passeAVenda(),
       }),
     })
   } catch (err) {
@@ -367,6 +375,9 @@ export async function sendPixExpiradoEmail(opts: {
   }
 
   const greeting = opts.firstName ? `Olá, ${opts.firstName}!` : "Olá!"
+  // Durante a venda do Passe, o Pro não abre assinatura nova (`proAVenda`,
+  // lib/planos.ts), e o aviso aponta para o Passe.
+  const emVenda = passeAVenda()
 
   try {
     await resend.emails.send({
@@ -379,11 +390,13 @@ export async function sendPixExpiradoEmail(opts: {
         greeting,
         paragrafos: [
           "O código Pix que você gerou para assinar o Pro do AprovaOAB expirou sem pagamento, então nada foi cobrado.",
-          "Se ainda quiser assinar, é só gerar outro. Leva menos de um minuto.",
+          emVenda
+            ? `Até ${PASSE_VENDA_ATE_TEXTO}, a oferta é o ${PASSE_NOME}: tudo liberado até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só, em Pix ou cartão.`
+            : "Se ainda quiser assinar, é só gerar outro. Leva menos de um minuto.",
         ],
         destaque: null,
         ctaUrl: `${APP_URL}/dashboard/assinar`,
-        ctaLabel: "Gerar outro Pix",
+        ctaLabel: emVenda ? `Ver o ${PASSE_NOME}` : "Gerar outro Pix",
         rodape:
           "Pagou e mesmo assim recebeu este aviso? Fale com o suporte pelo WhatsApp, no seu perfil, que a gente confere.",
       }),
@@ -499,10 +512,17 @@ const FREE_FEATURES = [
 function buildWelcomeFreeHtml(o: {
   greeting: string
   dashboardUrl: string
+  passeAVenda: boolean
 }): string {
   const featuresHtml = FREE_FEATURES
     .map((f) => `<li style="margin: 8px 0; color: #1f2937; padding-left: 24px; position: relative;"><span style="position: absolute; left: 0; color: #10b981; font-weight: bold;">✓</span> ${f}</li>`)
     .join("")
+  // Durante a venda do Passe, ele é a única oferta paga (`proAVenda`,
+  // lib/planos.ts). A data da venda vai no texto porque o e-mail continua na
+  // caixa de entrada depois dela.
+  const oferta = o.passeAVenda
+    ? `o <strong style="color: #1f2937;">${PASSE_NOME}</strong> libera tudo até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só. Ele está à venda até ${PASSE_VENDA_ATE_TEXTO}, direto no painel.`
+    : `conheça o plano <strong style="color: #1f2937;">Pro</strong> direto no painel.`
 
   return `<!DOCTYPE html>
 <html>
@@ -521,8 +541,7 @@ function buildWelcomeFreeHtml(o: {
       Ir pro meu painel
     </a>
     <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      Quando quiser questões ilimitadas e simulados completos da OAB (80 questões), conheça os planos
-      <strong style="color: #1f2937;">Pro</strong> e <strong style="color: #1f2937;">Aprovação</strong> direto no painel.
+      Quando quiser questões ilimitadas e simulados completos da OAB (80 questões), ${oferta}
     </p>
     <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
       Bons estudos!<br>
@@ -619,14 +638,19 @@ function buildLastPaymentAttemptHtml(o: {
 // por cartão recusado quase nunca decidiu sair — tratar como churn e fechar a
 // porta com um "assine de novo" seria ler errado o que aconteceu. Também não
 // citamos preço, pela mesma razão do resto do produto: ele muda, e o e-mail fica.
+// Durante a venda do Passe, a opção é ele, a única oferta paga (`proAVenda`).
 function buildSubscriptionEndedHtml(o: {
   greeting: string
   dashboardUrl: string
   planosUrl: string
+  passeAVenda: boolean
 }): string {
   const featuresHtml = FREE_FEATURES
     .map((f) => `<li style="margin: 8px 0; color: #1f2937; padding-left: 24px; position: relative;"><span style="position: absolute; left: 0; color: #10b981; font-weight: bold;">✓</span> ${f}</li>`)
     .join("")
+  const volta = o.passeAVenda
+    ? `<a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">o ${PASSE_NOME}</a> libera tudo até ${PASSE_ACESSO_ATE_TEXTO}, com um pagamento só e sem renovação. Ele está à venda até ${PASSE_VENDA_ATE_TEXTO}.`
+    : `<a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">é só reativar o Pro</a>.`
 
   return `<!DOCTYPE html>
 <html>
@@ -654,8 +678,7 @@ function buildSubscriptionEndedHtml(o: {
       Continuar estudando
     </a>
     <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      Quando quiser as questões ilimitadas e os simulados completos de volta,
-      <a href="${o.planosUrl}" style="color: #10b981; font-weight: 600;">é só reativar o Pro</a>.
+      Quando quiser as questões ilimitadas e os simulados completos de volta, ${volta}
     </p>
     <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
       Time AprovaOAB

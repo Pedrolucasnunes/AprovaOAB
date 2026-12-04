@@ -28,10 +28,11 @@ function ehIntencao(valor: string | null | undefined): valor is (typeof INTENCOE
 }
 
 /**
- * O destino que a intenção pede, ou `null`. Os dois levam à tela de assinatura,
- * que mostra o Passe e o Pro. O Pro vale sempre; o Passe, só enquanto está à
- * venda: depois de `PASSE_VENDA_ATE` ele sai da tela, e quem chega segue o
- * caminho normal, com o onboarding.
+ * O destino que a intenção pede, ou `null`. Os dois levam à tela de assinatura.
+ * O `pro` vale sempre: durante a venda do Passe a tela mostra só o Passe, que é
+ * a oferta paga do momento, e depois volta a ser a do Pro. O `passe` só vale
+ * enquanto está à venda: depois de `PASSE_VENDA_ATE` ele sai da tela, e quem
+ * chega segue o caminho normal, com o onboarding.
  */
 export function destinoDaIntencao(valor: string | null | undefined, agora: Date = new Date()): string | null {
   if (valor === "pro") return "/dashboard/assinar"

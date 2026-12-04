@@ -92,7 +92,7 @@ As colunas `timestamp` do schema público (`question_attempts`, `simulados`, `us
 - `lib/stripe.ts` exporta instância singleton do cliente Stripe
 
 Produtos live:
-- Pro: `STRIPE_PRICE_PRO` (R$ 19/mês), a única assinatura vendável
+- Pro: `STRIPE_PRICE_PRO` (R$ 19/mês), a única assinatura vendável, mas fora da vitrine enquanto o Passe 48º está à venda (ver "Passe 48º")
 - Passe 48º: `STRIPE_PRICE_PASSE`, pagamento único, vendido só até `PASSE_VENDA_ATE` (ver "Passe 48º")
 
 **O preço exibido sai de `lib/planos.ts`, não de string solta.** Estava escrito à mão em quatro arquivos (vitrine, FAQ, tela do trial, perfil). `PRECO_PRO_ANTERIOR` e `PROMOCAO_ATE` são `null`: o R$ 29 riscado **nunca foi cobrado de ninguém**, então exibi-lo como preço anterior era âncora inventada, e "promocional de lançamento" sem data era promessa que não dava pra cobrar. Se houver aumento real, os dois voltam juntos — o valor antigo e o prazo.
@@ -145,8 +145,20 @@ Tudo o que o Pro dá, até uma data fixa, com um pagamento só: Checkout `mode: 
 **A migration vai ANTES do deploy.** `requireUser()` seleciona `acesso_ate`: sem a coluna o `select` falha, a linha volta nula, e o guard deixa passar conta bloqueada e trata todo Pro como free. Aplicar antes é seguro, porque ninguém tem `acesso_ate` ainda. O teste do gatilho (uma transação que se desfaz sozinha) e o SQL para desfazer estão em `supabase/diagnostics/passe_acesso_ate_*.sql`.
 
 **Duas datas em `lib/planos.ts`, com papéis diferentes:**
-- `PASSE_VENDA_ATE`, o fim da VENDA. É o único lugar a mudar para estender ou encurtar a venda (com deploy): a landing, as paredes, a tela de assinatura e a rota de compra leem dali. Depois dela o Passe some e o Pro mensal volta a ser a oferta principal. A landing se refaz de hora em hora (ISR), então pode mostrar o Passe por até uma hora a mais; quem vale é a rota, que recusa na hora. A tela de simulados é pré-renderizada no build: depois do fim, até o próximo deploy, ela pode pintar o Passe e se corrigir na hidratação.
+- `PASSE_VENDA_ATE`, o fim da VENDA. É o único lugar a mudar para estender ou encurtar a venda (com deploy): a landing, as paredes, a tela de assinatura e a rota de compra leem dali. Até ela, o Passe é a única oferta paga (ver abaixo); depois, ele some e o Pro mensal volta a ser a oferta. A landing se refaz de hora em hora (ISR), então pode mostrar o Passe por até uma hora a mais; quem vale é a rota, que recusa na hora. A tela de simulados é pré-renderizada no build: depois do fim, até o próximo deploy, ela pode pintar o Passe e se corrigir na hidratação.
 - `PASSE_ACESSO_ATE`, o fim do ACESSO, gravado em cada aluno no pagamento. Mudá-la não mexe em quem já comprou.
+
+**Enquanto o Passe está à venda, ele é a única oferta paga** (decisão de dez/2026). `proAVenda()` (`lib/planos.ts`) é o avesso de `passeAVenda()`, e tudo o que oferece o Pro mensal ou o teste grátis dele passa por ela:
+- a landing mostra o Passe e o Grátis, nessa ordem, e o FAQ fala do Passe. A página decide no servidor e passa `passeAVenda` aos dois;
+- `/dashboard/assinar` mostra só o Passe, sem o Pro nem o teste;
+- as paredes, o card do plano grátis no perfil, o botão dos simulados e o card do treino apontam para o Passe;
+- `isTrialEnabled` e `isTrialEnabledClient` dão `false` mesmo com o flag ligado, então ninguém novo fica elegível ao teste, e a página do teste mostra o Passe;
+- `/api/stripe/checkout` recusa assinatura nova e teste. As telas já não oferecem o Pro; a recusa vale para aba antiga e chamada direta;
+- os e-mails de boas-vindas do grátis, de fim de acesso e do Pix expirado oferecem o Passe, com a data da venda no texto, porque o e-mail continua na caixa de entrada depois dela.
+
+O JSON-LD do site (`app/layout.tsx`) não passa por ela: lista só o plano grátis, em qualquer data. Ele sai igual em todas as páginas, e um preço pago ali pode aparecer na busca sem estar na vitrine.
+
+**Quem já assina, ou já está no teste, segue igual.** O perfil, o portal e `/api/stripe/forma-de-pagamento` não passam por `proAVenda`, e `getTrialState` olha `in_trial` antes do flag. Depois de `PASSE_VENDA_ATE` tudo volta sozinho para o Pro, sem mudar código.
 
 **Quem pode comprar** sai de `situacaoDoPasse`, a mesma regra na rota (que decide) e na tela (que só mostra):
 
@@ -165,6 +177,8 @@ No sentido contrário, quem tem o Passe não abre teste nem assinatura do Pro (`
 - `expires_at` vence no fim da venda, dentro dos limites da Stripe (de 30 min a 24 h): ninguém paga um Pix dias depois de a venda acabar, e quem abre a compra em cima da hora ainda tem meia hora.
 - Antes de abrir uma sessão, expira as do Passe que o aluno deixou abertas. Sem isso, quem gera um Pix, fecha a aba e volta teria dois códigos pagáveis no app do banco.
 - Sem `payment_method_types`, como no Pro: aparecem as formas ligadas no painel.
+- **O preço cobrado tem que ser o exibido.** Antes de abrir a sessão, a rota confere o preço de `STRIPE_PRICE_PASSE` na Stripe contra `PRECO_PASSE_CENTAVOS` (valor, real, pagamento único, ativo) e, se não bater, recusa com 500 e avisa o Sentry. A conferência que passou fica guardada por instância da função; a que falhou, não.
+- **Mudar o preço do Passe**, já que preço na Stripe não muda de valor: criar o preço novo no produto, trocar `STRIPE_PRICE_PASSE` no Vercel (e o de teste no `.env.development.local`), mudar `PRECO_PASSE_CENTAVOS` e fazer o deploy. A variável do Vercel só vale a partir do deploy seguinte, então as duas mudam juntas. Arquive o preço antigo, para ele não ser usado por engano; sessão já aberta com ele continua cobrando o valor velho até vencer (no máximo 24 h).
 
 **O webhook só libera com o pagamento confirmado** (`checkout.session.completed` fora do `unpaid`, ou `async_payment_succeeded`). Em `liberarPasse` (`lib/services/passe.ts`), a ordem é o que torna a repetição segura:
 1. grava `acesso_ate` como o maior entre o atual e `PASSE_ACESSO_ATE`, o que é idempotente;
@@ -181,7 +195,7 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 - O `?plano=passe` ou `?plano=pro` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro. Outro valor de `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
 - Cookie, e não a query, porque o retorno do Google vem do Supabase: a query do `redirectTo` só chega ao `/auth/callback` se a lista de endereços do painel (Authentication → URL Configuration) deixar, e o painel muda sem deploy. O cadastro por e-mail também troca de tela duas vezes (código, depois login).
 - O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe ou o Pro confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`. O modal do onboarding só abre com esse parâmetro.
-- Depois de `PASSE_VENDA_ATE` o `passe` não leva a lugar nenhum e a entrada segue o caminho normal; o `pro` continua levando à tela de assinatura.
+- Depois de `PASSE_VENDA_ATE` o `passe` não leva a lugar nenhum e a entrada segue o caminho normal. O `pro` sempre leva à tela de assinatura, que durante a venda mostra só o Passe.
 
 ### Cobrança recusada — a régua de avisos
 
@@ -487,7 +501,7 @@ STRIPE_PRICE_PASSE
 EMAIL_UNSUBSCRIBE_SECRET
 ```
 
-Sem `STRIPE_PRICE_PASSE`, a compra do Passe responde 500 e avisa o Sentry; o resto do app segue normal.
+Sem `STRIPE_PRICE_PASSE`, ou com um preço que não seja o de `PRECO_PASSE_CENTAVOS`, a compra do Passe responde 500 e avisa o Sentry; o resto do app segue normal.
 
 Valores ficam em `.env.local` (ignorado pelo git via `.gitignore`). Em produção, estão no painel do Vercel.
 

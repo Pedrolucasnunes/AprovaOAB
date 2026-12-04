@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { META_APROVACAO, metaTextColor, metaBarColor } from "@/lib/metrics"
 import { PASSE_NOME, passeAVenda, planoDeAcesso } from "@/lib/planos"
+import { isTrialEnabledClient } from "@/lib/trial"
 
 interface SimuladoRealizado {
   id: string
@@ -41,7 +42,7 @@ export default function SimuladosPage() {
   const [trialUsed, setTrialUsed] = useState(false)
 
   const trialDisponivel =
-    process.env.NEXT_PUBLIC_TRIAL_ENABLED === "true" && plano === "free" && !trialUsed
+    isTrialEnabledClient() && plano === "free" && !trialUsed
 
   // O simulado não tem parede: o free nunca chega a tentar, porque o botão já é
   // trial/assinar. Então o gatilho que medimos é o clique neste hero — o
@@ -93,6 +94,13 @@ export default function SimuladosPage() {
           // Backstop do servidor: a UI já troca o botão pro free, então cair
           // aqui significa plano mudado no meio da sessão. Explica antes de
           // navegar — até agora o usuário era jogado noutra página em silêncio.
+          // Durante a venda do Passe, ele é a única oferta paga (`proAVenda`).
+          if (passeAVenda()) {
+            toast.info(`Simulados completos vêm com o ${PASSE_NOME}.`)
+            marcarCta("passe")
+            router.push("/dashboard/assinar")
+            return
+          }
           toast.info("Simulados completos são do plano Pro.")
           marcarCta(trialDisponivel ? "trial" : "planos")
           router.push(trialDisponivel ? "/dashboard/perfil/trial" : "/dashboard/assinar")
@@ -274,7 +282,7 @@ export default function SimuladosPage() {
           <div className="shrink-0 self-center">
             {plano === "free" ? (
               passeAVenda() ? (
-                // Com o Passe à venda, ele é a oferta principal também aqui.
+                // Com o Passe à venda, ele é a única oferta paga, também aqui.
                 <Button
                   size="lg"
                   className="gap-2 text-base font-semibold px-6"

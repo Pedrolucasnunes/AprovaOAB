@@ -1,6 +1,7 @@
 import { Resend } from "resend"
 import { logError, logWarning } from "@/lib/logger"
 import { APP_URL } from "@/lib/app-url"
+import { buildAvisoHtml } from "@/lib/email-layout"
 import { TZ_BRASIL } from "@/lib/datas"
 import {
   PASSE_ACESSO_ATE_TEXTO,
@@ -405,56 +406,6 @@ export async function sendPixAutomaticoCanceladoEmail(opts: {
     logError(err, { area: "email", phase: "send-pix-automatico-cancelado" })
     // Não propaga — webhook não deve falhar por causa de email
   }
-}
-
-/**
- * Esqueleto dos avisos de cobrança que nasceram com o Pix. Mesmo layout dos
- * e-mails acima, para a série parecer uma só.
- */
-function buildAvisoHtml(o: {
-  titulo: string
-  corTitulo: string
-  greeting: string
-  paragrafos: string[]
-  destaque: string | null
-  ctaUrl: string
-  ctaLabel: string
-  rodape: string
-}): string {
-  const paragrafosHtml = o.paragrafos
-    .map(
-      (p) =>
-        `<p style="margin: 0 0 16px 0; color: #1f2937; font-size: 15px; line-height: 1.6;">${p}</p>`,
-    )
-    .join("\n    ")
-
-  const destaqueHtml = o.destaque
-    ? `<div style="margin: 0 0 28px 0; padding: 16px; background-color: #fffbeb; border-left: 4px solid #f59e0b; border-radius: 0 8px 8px 0;">
-      <p style="margin: 0; color: #1f2937; font-size: 14px; line-height: 1.6;">${o.destaque}</p>
-    </div>`
-    : `<div style="height: 12px;"></div>`
-
-  return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>${o.titulo}</title></head>
-<body style="margin: 0; padding: 32px 16px; background-color: #f9fafb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <div style="max-width: 560px; margin: 0 auto; background-color: white; border-radius: 12px; padding: 40px 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-    <h1 style="margin: 0 0 8px 0; color: ${o.corTitulo}; font-size: 24px; font-weight: 700;">${o.titulo}</h1>
-    <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 16px;">${o.greeting}</p>
-    ${paragrafosHtml}
-    ${destaqueHtml}
-    <a href="${o.ctaUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px;">
-      ${o.ctaLabel}
-    </a>
-    <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-      ${o.rodape}
-    </p>
-    <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.5;">
-      Time AprovaOAB
-    </p>
-  </div>
-</body>
-</html>`
 }
 
 const FREE_FEATURES = [

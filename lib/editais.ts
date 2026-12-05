@@ -316,7 +316,7 @@ const DATA_COMPLETA = /^\d{4}-\d{2}-\d{2}$/
  * dá 23h ou 25h em qualquer fuso com transição, e o arredondamento erra um dia
  * inteiro. Com âncora ao meio-dia sobra folga de 12h dos dois lados.
  */
-function diasEntreYmd(de: string, ate: string): number {
+export function diasEntreYmd(de: string, ate: string): number {
   const MS_DIA = 86_400_000
   return Math.round(
     (Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / MS_DIA,

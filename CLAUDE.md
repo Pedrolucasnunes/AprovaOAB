@@ -443,12 +443,16 @@ O funil de venda do Passe 48º é medido em dois lugares, com papéis diferentes
 - **`user_events`** (`checkout_iniciado` e `compra_confirmada`) vale para **todo** aluno, com ou sem consentimento de cookies. É o funil do produto, e o cadastro sai de `users.created_at`.
 - **GA4** recebe só o que o consentimento de análise permite, e serve aos anúncios: `begin_checkout` no navegador e `purchase` pelo servidor.
 
-**`begin_checkout`** (`lib/medicao.ts`) sai pelo dataLayer depois que `/api/stripe/passe` devolve a URL (pedido recusado não é início de checkout) e antes de ir para a Stripe. A navegação espera o `eventCallback` do GTM, com limite de 1 s, e não espera nada se o GTM não estiver na página. Para chegar ao GA4, o evento precisa de um gatilho e de uma tag no GTM, que se configuram no painel.
+**"Consentimento de análise" inclui o padrão.** A análise é opt-out: quem ainda não escolheu no banner conta como consentido. Só a recusa salva tira a pessoa do GA4.
+
+**Para contar o funil em `user_events`:** `checkout_iniciado` repete a cada clique (cada pedido abre uma sessão nova), então conte por aluno. Em `compra_confirmada`, conte `session_id` distinto.
+
+**`begin_checkout`** (`lib/medicao.ts`) sai pelo dataLayer depois que `/api/stripe/passe` devolve a URL (pedido recusado não é início de checkout), só se a análise não foi recusada, e antes de ir para a Stripe. A navegação espera o `eventCallback` do GTM, com limite de 1 s, e não espera nada se o GTM não estiver na página. Para chegar ao GA4, o evento precisa de um gatilho e de uma tag no GTM, que se configuram no painel.
 
 **`purchase` vai pelo servidor, pelo Measurement Protocol** (`lib/services/ga4.ts`), porque só o webhook sabe que o pagamento confirmou, e o Pix confirma depois de a pessoa já ter saído da página. Como o GA4 liga a compra à pessoa:
 - a tela manda ao `/api/stripe/passe` a escolha do banner (`consentimento`). O servidor não lê o `localStorage`, e o cookie `_ga` fica no navegador depois de a pessoa recusar, então **ter o cookie não prova consentimento**. Corpo ausente ou em outro formato conta como recusa;
 - com análise consentida, a rota lê o `client_id` do `_ga` e o `session_id` do `_ga_<ID>` (o cookie de sessão tem dois formatos, `GS1` e `GS2`, e os dois são lidos) e os grava na **metadata da sessão de checkout**, nunca na do pagamento. O webhook os lê de volta;
-- **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`), que é a cobertura do GA4 no funil;
+- **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`; existe ainda `validado`, só em evento de teste, que não é gravado), que é a cobertura do GA4 no funil;
 - `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id` e sem e-mail: a política de privacidade promete métricas anônimas na análise.
 
 Dois limites do Measurement Protocol:

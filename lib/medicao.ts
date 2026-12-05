@@ -40,8 +40,14 @@ export function consentimentoDoCorpo(corpo: unknown): ConsentPreferences {
   return { analytics: c?.analytics === true, marketing: c?.marketing === true }
 }
 
-/** `begin_checkout` do Passe, antes de ir para a Stripe. Espera o GTM (até 1 s). */
+/**
+ * `begin_checkout` do Passe, antes de ir para a Stripe. Espera o GTM (até 1 s).
+ *
+ * Quem recusou a análise não gera evento nenhum. Não basta o Consent Mode: com
+ * o sinal negado, as tags do Google ainda mandam um ping sem cookie.
+ */
 export function medirInicioDoCheckoutDoPasse(): Promise<void> {
+  if (!consentimentoAtual().analytics) return Promise.resolve()
   return trackEcommerce("begin_checkout", {
     currency: MOEDA,
     value: PRECO_PASSE_CENTAVOS / 100,

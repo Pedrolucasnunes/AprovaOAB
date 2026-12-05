@@ -118,7 +118,8 @@ export default function AssinarPage() {
       if (res.ok && data.url) {
         // Só com a sessão aberta: um pedido recusado ("você já tem o Passe")
         // não é início de checkout.
-        if (qual === "passe") await medirInicioDoCheckoutDoPasse()
+        // Falha de medição não pode segurar a ida para o pagamento.
+        if (qual === "passe") await medirInicioDoCheckoutDoPasse().catch(() => {})
         window.location.href = data.url
         return
       }

@@ -63,7 +63,12 @@ async function formaDePagamento(session: Stripe.Checkout.Session): Promise<strin
   const paymentIntentId = idDe(session.payment_intent)
   if (!paymentIntentId) return null
   try {
-    const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["payment_method"] })
+    // Com limite próprio: o padrão do SDK (80 s) seguraria a função à toa.
+    const pi = await stripe.paymentIntents.retrieve(
+      paymentIntentId,
+      { expand: ["payment_method"] },
+      { timeout: 5000 },
+    )
     const pm = pi.payment_method
     return pm && typeof pm === "object" ? pm.type : null
   } catch (err) {

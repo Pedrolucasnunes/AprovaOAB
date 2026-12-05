@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 import {
   stripe,
@@ -21,6 +21,8 @@ import {
   podeComprarPasse,
   situacaoDoPasse,
 } from "@/lib/planos"
+import { consentimentoDoCorpo } from "@/lib/medicao"
+import { metadataDeMedicao, registrarCheckoutIniciado } from "@/lib/services/medicao"
 
 const INDISPONIVEL = "A compra está indisponível agora. Tente de novo em alguns minutos."
 
@@ -94,6 +96,14 @@ export async function POST(req: NextRequest) {
 
     const metadata = { produto: PRODUTO_PASSE, supabase_user_id: user.id }
 
+    // O que o webhook precisa para medir a compra (os identificadores do GA4,
+    // quando o consentimento deixa). Vai só na sessão de checkout.
+    const corpo = await req.json().catch(() => null)
+    const medicao = metadataDeMedicao(
+      (nome) => req.cookies.get(nome)?.value,
+      consentimentoDoCorpo(corpo),
+    )
+
     // Sem `payment_method_types`, como no Checkout do Pro: aparecem as formas
     // ligadas no painel (hoje cartão e Pix). Fixar a lista derrubaria a compra
     // inteira numa conta em que o Pix não estivesse ativo.
@@ -102,12 +112,14 @@ export async function POST(req: NextRequest) {
       customer: customerId,
       client_reference_id: user.id,
       line_items: [{ price: STRIPE_PRICE_PASSE, quantity: 1 }],
-      metadata,
+      metadata: { ...metadata, ...medicao },
       payment_intent_data: { metadata },
       expires_at: expiracaoDaSessaoDoPasse(),
       success_url: `${origin}/assinar/sucesso?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/dashboard/assinar`,
     })
+
+    after(() => registrarCheckoutIniciado(user.id, session, situacao))
 
     return NextResponse.json({ url: session.url })
   } catch (err) {

@@ -451,6 +451,10 @@ O funil de venda do Passe 48º é medido em dois lugares, com papéis diferentes
 - **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`), que é a cobertura do GA4 no funil;
 - `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id` e sem e-mail: a política de privacidade promete métricas anônimas na análise.
 
+Dois limites do Measurement Protocol:
+- **a compra só se liga à visita (e à origem dela) se chegar até 24 h depois do início da sessão do GA.** A sessão de checkout do Passe vence em até 24 h, então um Pix pago no fim do prazo pode entrar sem origem;
+- **o servidor de validação não confere o `api_secret`**, e o de produção responde 2xx mesmo para corpo ou chave errados. Chave errada não gera erro em lugar nenhum: a prova é a primeira compra real aparecer no GA4.
+
 **Uma compra, uma medição.** O webhook chama `medirCompraDoPasse` **depois** de `liberarPasse` e por `after()`, depois de responder à Stripe. Ela nunca lança. Se a liberação lançar, a Stripe reenvia o evento e a medição só sai na passada que deu certo. O controle de `stripe_events_processed` barra o reenvio de um evento que deu certo, e a Stripe não manda o `completed` pago e o `async_payment_succeeded` para a mesma sessão. A medição vale para todo pagamento confirmado, mesmo quando `liberarPasse` não acha o aluno (o dinheiro entrou; o Sentry já avisa).
 
 **Evento de teste da Stripe (`livemode: false`) nunca chega aos painéis:** o `purchase` vai para o servidor de validação do GA4 (`/debug/mp/collect`, que não grava e responde o que está errado), e `checkout_iniciado` e `compra_confirmada` não são gravados. O `npm run dev` usa o banco de produção, e uma compra de teste entraria no funil como venda.

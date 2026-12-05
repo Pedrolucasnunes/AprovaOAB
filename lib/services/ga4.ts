@@ -15,7 +15,10 @@ import { MOEDA, itemDoPasse } from "@/lib/medicao"
 import type { ConsentPreferences } from "@/lib/consent"
 
 const ENDPOINT = "https://www.google-analytics.com/mp/collect"
-/** O servidor de validação: responde o que está errado e não grava nada. */
+/**
+ * O servidor de validação: responde o que está no corpo e não aparece em
+ * relatório nenhum. Ele NÃO confere o `api_secret`.
+ */
 const ENDPOINT_VALIDACAO = "https://www.google-analytics.com/debug/mp/collect"
 
 /** Chaves da metadata da sessão de checkout. Escritas na compra, lidas no webhook. */
@@ -96,9 +99,9 @@ export function corpoDaCompra(session: Stripe.Checkout.Session): Record<string, 
       {
         name: "purchase",
         params: {
-          // O id da sessão de checkout. Quem garante um envio por compra é o
-          // webhook (ver `medirCompraDoPasse`); o id fixo é a segunda trava,
-          // e o que permite achar a compra no GA4 a partir da Stripe.
+          // O id da sessão de checkout, que permite achar a compra no GA4 a
+          // partir da Stripe. Quem garante um envio por compra é o webhook
+          // (ver `medirCompraDoPasse`): não conte com o GA4 para deduplicar.
           transaction_id: session.id,
           value: session.amount_total / 100,
           currency: session.currency?.toUpperCase() ?? MOEDA,

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { TURMA_COOKIE, TURMA_COOKIE_MAX_AGE, slugValido } from "@/lib/turmas"
 import { SESSAO_COOKIE, SESSAO_COOKIE_MAX_AGE } from "@/lib/sessao"
 import { PAGINA_ACESSO_NEGADO } from "@/lib/acesso-negado"
+import { INTENCAO_COOKIE, INTENCAO_COOKIE_MAX_AGE } from "@/lib/destino-apos-entrar"
 
 export async function proxy(req: NextRequest) {
   const res = NextResponse.next()
@@ -95,7 +96,23 @@ export async function proxy(req: NextRequest) {
   if (!user && isRotaProtegida) {
     const loginUrl = new URL("/login", req.url)
     loginUrl.searchParams.set("redirect", pathname)
-    return responder(NextResponse.redirect(loginUrl))
+    // As UTMs seguem para o login, senão quem chega deslogado de uma campanha
+    // é medido como visita direta.
+    for (const [chave, valor] of req.nextUrl.searchParams) {
+      if (chave.startsWith("utm_")) loginUrl.searchParams.set(chave, valor)
+    }
+    const r = NextResponse.redirect(loginUrl)
+    // O login com Google não leva o `?redirect=`: quem ia para a tela de
+    // assinatura chega lá pelo cookie de intenção (lib/destino-apos-entrar.ts).
+    if (pathname === "/dashboard/assinar") {
+      r.cookies.set(INTENCAO_COOKIE, "pro", {
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: INTENCAO_COOKIE_MAX_AGE,
+        path: "/",
+      })
+    }
+    return responder(r)
   }
 
   // Já autenticado tentando acessar login/cadastro → dashboard. Com `?plano=`,

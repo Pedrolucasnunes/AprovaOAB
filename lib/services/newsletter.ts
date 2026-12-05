@@ -1,7 +1,8 @@
 import { Resend } from "resend"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { buildNewsletterHtml, type NewsletterEdicao } from "@/lib/newsletter"
-import { logError } from "@/lib/logger"
+import { logError, logWarning } from "@/lib/logger"
+import { listarContatos } from "@/lib/resend-contatos"
 
 // Orquestração da newsletter "Café com OAB" no Resend. Centraliza a lógica usada
 // tanto pelas rotas admin (sync/send) quanto pelo cron semanal, pra não duplicar.
@@ -16,6 +17,8 @@ export type SyncResult = {
   jaExistiam: number
   /** Contas que ficaram de fora por nunca terem confirmado o e-mail. */
   naoConfirmados: number
+  /** Contatos marcados como `unsubscribed` por causa de `email_optout_at`. */
+  descadastrados: number
   erros: number
 }
 
@@ -37,22 +40,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // que entrega o código do cadastro e os avisos de cobrança. Quem confirma depois
 // entra no sync seguinte. Contato que já estava na audiência antes desta regra
 // continua lá: o sync só acrescenta, nunca remove.
+//
+// Quem saiu pelo link assinado (`users.email_optout_at`) fica marcado como
+// `unsubscribed` aqui também: o Broadcast só enxerga a audiência.
 export async function syncContactsToAudience(
   apiKey: string,
   audienceId: string,
 ): Promise<SyncResult> {
   const resend = new Resend(apiKey)
 
-  const existentes = new Set<string>()
-  const listed = await resend.contacts.list({ audienceId })
-  for (const c of listed.data?.data ?? []) {
-    if (c.email) existentes.add(c.email.toLowerCase())
-  }
+  const existentes = new Map(
+    (await listarContatos(resend, audienceId)).map((c) => [c.email.toLowerCase(), c.unsubscribed]),
+  )
+  const sairam = await idsQueSairam()
 
   let total = 0
   let criados = 0
   let jaExistiam = 0
   let naoConfirmados = 0
+  let descadastrados = 0
   let erros = 0
 
   const perPage = 1000
@@ -69,8 +75,18 @@ export async function syncContactsToAudience(
         continue
       }
       total++
-      if (existentes.has(u.email.toLowerCase())) {
+      const saiu = sairam.has(u.id)
+      const foraNoResend = existentes.get(u.email.toLowerCase())
+      if (foraNoResend !== undefined) {
         jaExistiam++
+        if (saiu && !foraNoResend) {
+          const res = await resend.contacts.update({ audienceId, email: u.email, unsubscribed: true })
+          if (res.error) {
+            erros++
+            logError(res.error, { area: "newsletter", phase: "sync-optout", userId: u.id })
+          } else descadastrados++
+          await sleep(600)
+        }
         continue
       }
 
@@ -83,7 +99,7 @@ export async function syncContactsToAudience(
           audienceId,
           email: u.email,
           firstName,
-          unsubscribed: false,
+          unsubscribed: saiu,
         })
         if (!res.error) {
           ok = true
@@ -107,7 +123,46 @@ export async function syncContactsToAudience(
     if (users.length < perPage) break
   }
 
-  return { total, criados, jaExistiam, naoConfirmados, erros }
+  return { total, criados, jaExistiam, naoConfirmados, descadastrados, erros }
+}
+
+async function idsQueSairam(): Promise<Set<string>> {
+  const ids = new Set<string>()
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("users")
+      .select("id")
+      .not("email_optout_at", "is", null)
+      .order("id")
+      .range(i, i + 999)
+    if (error) throw error
+    for (const r of data) ids.add(r.id as string)
+    if (data.length < 1000) return ids
+  }
+}
+
+// Leva o descadastro do link assinado para a audiência do Broadcast. Nunca
+// lança: o opt-out no banco já vale, e o sync semanal repete a marcação.
+export async function descadastrarDaAudiencia(userId: string): Promise<void> {
+  const apiKey = process.env.RESEND_FULL_API_KEY
+  const audienceId = process.env.RESEND_AUDIENCE_ID
+  if (!apiKey || !audienceId) {
+    logWarning("Audiência do Resend não configurada", { area: "email-optout", userId })
+    return
+  }
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId)
+    if (error) throw error
+    const email = data.user?.email
+    if (!email) return
+    const res = await new Resend(apiKey).contacts.update({ audienceId, email, unsubscribed: true })
+    // `not_found`: a pessoa ainda não está na audiência, e o sync a cria já fora.
+    if (res.error && res.error.name !== "not_found") {
+      logError(res.error, { area: "email-optout", phase: "audiencia", userId })
+    }
+  } catch (err) {
+    logError(err, { area: "email-optout", phase: "audiencia", userId })
+  }
 }
 
 // Cria o broadcast da edição como RASCUNHO e devolve o id. Lança em caso de falha.

@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { verificarToken } from "@/lib/email-optout"
 import { logError } from "@/lib/logger"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { descadastrarDaAudiencia } from "@/lib/services/newsletter"
 
 export const dynamic = "force-dynamic"
 
@@ -108,6 +109,9 @@ export async function POST(req: NextRequest) {
     logError(error, { area: "email-optout", phase: "update", userId })
     return NextResponse.json({ error: "Falha ao processar" }, { status: 500 })
   }
+
+  // Depois da resposta: o one-click não espera o Resend.
+  after(() => descadastrarDaAudiencia(userId))
 
   // Cliente de e-mail (one-click) quer status, não página. Só o navegador, que
   // manda Accept com text/html, recebe HTML.

@@ -192,7 +192,7 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 **Durante a venda, a oferta das paredes é o Passe**, não o teste: o CTA do estado `recorrente` vira "Ver o Passe 48º", com `destino: "passe"` no `parede_cta_clicado`. A parede continua sem preço.
 
 **Quem clica em "Comprar o Passe" ou em "Assinar o Pro" sem estar logado cai, depois de entrar, direto na tela de assinatura** (`/dashboard/assinar`), sem o onboarding no meio. Vale para conta nova e para quem já tinha conta e entra pelo login ou pelo Google.
-- O `?plano=passe` ou `?plano=pro` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro. Outro valor de `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
+- O `?plano=passe` ou `?plano=pro` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro (e pelo `proxy.ts`, ver "Campanha de e-mail do Passe 48º"). Outro valor de `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
 - Cookie, e não a query, porque o retorno do Google vem do Supabase: a query do `redirectTo` só chega ao `/auth/callback` se a lista de endereços do painel (Authentication → URL Configuration) deixar, e o painel muda sem deploy. O cadastro por e-mail também troca de tela duas vezes (código, depois login).
 - O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe ou o Pro confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`. O modal do onboarding só abre com esse parâmetro.
 - Depois de `PASSE_VENDA_ATE` o `passe` não leva a lugar nenhum e a entrada segue o caminho normal. O `pro` sempre leva à tela de assinatura, que durante a venda mostra só o Passe.
@@ -244,6 +244,23 @@ O link é uma URL assinada por HMAC-SHA256 (`lib/email-optout.ts`, `EMAIL_UNSUBS
 **Quem não tem conta no Auth não recebe e-mail de marketing:** sem `user_id` não há token assinado, e o envio prefere pular a mandar mensagem sem saída (`app/api/admin/newsletter/enviar/route.ts`).
 
 **Nem quem nunca confirmou o e-mail.** `syncContactsToAudience` (`lib/services/newsletter.ts`) pula conta sem `email_confirmed_at`: endereço não confirmado pode ser de outra pessoa, e reclamação de spam queima a reputação que também entrega o código do cadastro e os avisos de cobrança. O sync só acrescenta contatos, então quem entrou na audiência antes dessa regra continua lá.
+
+### Campanha de e-mail do Passe 48º
+
+Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados à mão por `scripts/campanha-passe48.mjs` (`--simular`, `--teste`, `--enviar`; o uso está no topo do arquivo). Textos, links com UTM e quem fica de fora estão em `lib/campanhas/passe48.ts`, que é puro.
+
+- **Não recebem:** e-mail não confirmado, conta sem linha em `users`, admin, bloqueada, quem tem `email_optout_at`, quem está `unsubscribed` na audiência do Resend, Passe ativo, Pro e o que estiver em `.campanha-excluir.txt` (fora do git; o envio exige o arquivo).
+- **Nunca duas vezes:** `email_campanha_envios` (migration `20261207`) tem chave `(campanha, peca, user_id)`, reservada antes do envio, e o envio leva chave de idempotência, que o Resend guarda por 24 h.
+- **O plano grátis do Resend dá 100 e-mails por dia**, contando código de cadastro e cobrança (o dia vira à 0h UTC). O script manda no máximo 70 por execução (`--max`).
+- **Todos os modos leem a produção**, inclusive a simulação, que imprime só contagens e ids: quem roda é o Pedro, ou com o OK dele. Envio de verdade só com o OK dado na hora.
+- O texto tem dias da semana por extenso: `conferirDatas` não deixa montar o e-mail se as datas mudarem.
+- **Não apagar `email_campanha_envios` no meio da campanha** (`supabase/diagnostics/email_campanha_envios_desfazer.sql`).
+
+**O descadastro vale nos dois lugares.** O `POST /api/email/descadastrar` grava `email_optout_at` e marca o contato como `unsubscribed` na audiência (`descadastrarDaAudiencia`), e o sync semanal repete a marcação. Se o sync não conseguir listar a audiência ou ler os opt-outs, ele lança, e a semana fica sem rascunho. Sem isso, quem saía pelo link assinado continuava recebendo o Broadcast. O contrário não é copiado para o banco: quem envia fora do Broadcast lê as duas marcas.
+
+**`resend.contacts.list` devolve 20 por padrão.** Para a audiência inteira, usar `listarContatos` (`lib/resend-contatos.ts`).
+
+**Quem chega deslogado num link do painel leva as `utm_*` para o `/login`** (`proxy.ts`). Indo para `/dashboard/assinar`, o proxy também grava o cookie de intenção, porque o login com Google não leva o `?redirect=`.
 
 ### Regras de negócio por plano
 

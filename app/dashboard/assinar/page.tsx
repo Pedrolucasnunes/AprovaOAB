@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getClientUser } from "@/lib/auth-client"
 import { parseDbDate } from "@/lib/datas"
+import { consentimentoAtual, medirInicioDoCheckoutDoPasse } from "@/lib/medicao"
 import {
   PASSE_ACESSO_ATE_TEXTO,
   PASSE_NOME,
@@ -99,9 +100,15 @@ export default function AssinarPage() {
   const abrirPagamento = async (qual: "passe" | "pro") => {
     setAbrindo(qual)
     try {
+      // O consentimento vai junto: o servidor só guarda os identificadores do
+      // GA4 para medir a compra se a pessoa não recusou a análise.
       const res =
         qual === "passe"
-          ? await fetch("/api/stripe/passe", { method: "POST" })
+          ? await fetch("/api/stripe/passe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ consentimento: consentimentoAtual() }),
+            })
           : await fetch("/api/stripe/checkout", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -109,6 +116,10 @@ export default function AssinarPage() {
             })
       const data = await res.json()
       if (res.ok && data.url) {
+        // Só com a sessão aberta: um pedido recusado ("você já tem o Passe")
+        // não é início de checkout.
+        // Falha de medição não pode segurar a ida para o pagamento.
+        if (qual === "passe") await medirInicioDoCheckoutDoPasse().catch(() => {})
         window.location.href = data.url
         return
       }

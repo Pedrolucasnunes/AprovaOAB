@@ -447,10 +447,40 @@ Onde cada um emite:
 | `limite_diario_atingido` | `/api/treino` (2×) e `/api/simulados/resposta` | **`motivo`**: `teto` ou `treino_maior_que_restante`; `estado`, `dias_no_teto` |
 | `parede_cta_clicado` | as telas, via `POST /api/eventos` | `estado`, `origem`, `destino` (`passe` durante a venda do Passe), `dias_no_teto` |
 | `admin_acesso_negado` | `proxy.ts`, gravado direto sem `track()` | `path` |
+| `checkout_iniciado` | `/api/stripe/passe`, com a sessão de checkout aberta | `session_id`, `situacao` (de `situacaoDoPasse`), `ga4_identificado` |
+| `compra_confirmada` | webhook, depois de `liberarPasse` (ver "Medição do funil do Passe") | `session_id`, `valor_centavos`, `forma_de_pagamento` (`pix`, `card`), `ga4` |
 
 `parede_cta_clicado` é o **único** evento que nasce no cliente — o clique acontece antes de qualquer requisição. Por isso existe `lib/events-client.ts` (client-safe, sem `supabaseAdmin`) e a rota `/api/eventos`, que aceita **só** os nomes de `EVENTOS_DO_CLIENTE`: endpoint de escrita com nome livre deixaria qualquer usuário logado inventar métrica no painel. `lib/analytics.ts` (dataLayer do GTM) não serve pra isso — manda pro GA4, e a análise do produto sai do `/admin/metricas`, que lê `user_events`.
 
 `origem` no `treino_iniciado` é como se mede o handoff diagnóstico → treino: o CTA da tela de resultado manda `?origem=diagnostico`. `servidas` separado de `quantidade` torna visível o treino que sai menor por falta de questão inédita.
+
+### Medição do funil do Passe — GA4 e `user_events`
+
+O funil de venda do Passe 48º é medido em dois lugares, com papéis diferentes:
+- **`user_events`** (`checkout_iniciado` e `compra_confirmada`) vale para **todo** aluno, com ou sem consentimento de cookies. É o funil do produto, e o cadastro sai de `users.created_at`.
+- **GA4** recebe só o que o consentimento de análise permite, e serve aos anúncios: `begin_checkout` no navegador e `purchase` pelo servidor.
+
+**"Consentimento de análise" inclui o padrão.** A análise é opt-out: quem ainda não escolheu no banner conta como consentido. Só a recusa salva tira a pessoa do GA4.
+
+**Para contar o funil em `user_events`:** `checkout_iniciado` repete a cada clique (cada pedido abre uma sessão nova), então conte por aluno. Em `compra_confirmada`, conte `session_id` distinto.
+
+**`begin_checkout`** (`lib/medicao.ts`) sai pelo dataLayer depois que `/api/stripe/passe` devolve a URL (pedido recusado não é início de checkout), só se a análise não foi recusada, e antes de ir para a Stripe. A navegação espera o `eventCallback` do GTM, com limite de 1 s, e não espera nada se o GTM não estiver na página. Para chegar ao GA4, o evento precisa de um gatilho e de uma tag no GTM, que se configuram no painel.
+
+**`purchase` vai pelo servidor, pelo Measurement Protocol** (`lib/services/ga4.ts`), porque só o webhook sabe que o pagamento confirmou, e o Pix confirma depois de a pessoa já ter saído da página. Como o GA4 liga a compra à pessoa:
+- a tela manda ao `/api/stripe/passe` a escolha do banner (`consentimento`). O servidor não lê o `localStorage`, e o cookie `_ga` fica no navegador depois de a pessoa recusar, então **ter o cookie não prova consentimento**. Corpo ausente ou em outro formato conta como recusa;
+- com análise consentida, a rota lê o `client_id` do `_ga` e o `session_id` do `_ga_<ID>` (o cookie de sessão tem dois formatos, `GS1` e `GS2`, e os dois são lidos) e os grava na **metadata da sessão de checkout**, nunca na do pagamento. O webhook os lê de volta;
+- **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`; existe ainda `validado`, só em evento de teste, que não é gravado), que é a cobertura do GA4 no funil;
+- `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id` e sem e-mail: a política de privacidade promete métricas anônimas na análise.
+
+Dois limites do Measurement Protocol:
+- **a compra só se liga à visita (e à origem dela) se chegar até 24 h depois do início da sessão do GA.** A sessão de checkout do Passe vence em até 24 h, então um Pix pago no fim do prazo pode entrar sem origem;
+- **o servidor de validação não confere o `api_secret`**, e o de produção responde 2xx mesmo para corpo ou chave errados. Chave errada não gera erro em lugar nenhum: a prova é a primeira compra real aparecer no GA4.
+
+**Uma compra, uma medição.** O webhook chama `medirCompraDoPasse` **depois** de `liberarPasse` e por `after()`, depois de responder à Stripe. Ela nunca lança. Se a liberação lançar, a Stripe reenvia o evento e a medição só sai na passada que deu certo. O controle de `stripe_events_processed` barra o reenvio de um evento que deu certo, e a Stripe não manda o `completed` pago e o `async_payment_succeeded` para a mesma sessão. A medição vale para todo pagamento confirmado, mesmo quando `liberarPasse` não acha o aluno (o dinheiro entrou; o Sentry já avisa).
+
+**Evento de teste da Stripe (`livemode: false`) nunca chega aos painéis:** o `purchase` vai para o servidor de validação do GA4 (`/debug/mp/collect`, que não grava e responde o que está errado), e `checkout_iniciado` e `compra_confirmada` não são gravados. O `npm run dev` usa o banco de produção, e uma compra de teste entraria no funil como venda.
+
+**O Consent Mode parte da escolha salva.** O `consent default` do layout (`scriptConsentDefault`, `lib/consent.ts`) lê o `localStorage` antes do GTM, e o banner só manda o `update` quando a pessoa salva. Um default fixo passaria por cima da escolha em toda carga. A tradução categoria → sinal do Consent Mode está numa tabela só (`SINAL_POR_CATEGORIA`), usada pelo script e pelo `pushConsentUpdate`.
 
 ### Métricas de ativação — `lib/services/metricas.ts` + `/admin/metricas`
 
@@ -530,6 +560,8 @@ EMAIL_UNSUBSCRIBE_SECRET
 ```
 
 Sem `STRIPE_PRICE_PASSE`, ou com um preço que não seja o de `PRECO_PASSE_CENTAVOS`, a compra do Passe responde 500 e avisa o Sentry; o resto do app segue normal.
+
+Opcionais, da medição do funil (ver "Medição do funil do Passe"): `GA4_MEASUREMENT_ID` (o `G-…` do fluxo da Web) e `GA4_API_SECRET` (GA4 → Administrador → Fluxos de dados → o fluxo da Web → chaves secretas da API do Measurement Protocol). Sem as duas, a compra não vai para o GA4 e o resto segue igual, inclusive `user_events`.
 
 Valores ficam em `.env.local` (ignorado pelo git via `.gitignore`). Em produção, estão no painel do Vercel.
 

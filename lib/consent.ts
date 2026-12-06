@@ -53,18 +53,48 @@ export function setStoredConsent(prefs: ConsentPreferences): StoredConsent {
   return record
 }
 
+/**
+ * Qual categoria do banner decide cada sinal do Consent Mode. É a única
+ * tradução entre as duas: o `pushConsentUpdate` e o script do layout leem daqui.
+ */
+const SINAL_POR_CATEGORIA = {
+  analytics_storage: "analytics",
+  ad_storage: "marketing",
+  ad_user_data: "marketing",
+  ad_personalization: "marketing",
+} as const satisfies Record<string, keyof ConsentPreferences>
+
+function sinaisDoConsentMode(prefs: ConsentPreferences): Record<string, "granted" | "denied"> {
+  return Object.fromEntries(
+    Object.entries(SINAL_POR_CATEGORIA).map(([sinal, categoria]) => [
+      sinal,
+      prefs[categoria] ? "granted" : "denied",
+    ]),
+  )
+}
+
 export function pushConsentUpdate(prefs: ConsentPreferences): void {
   if (typeof window === "undefined") return
   window.dataLayer = window.dataLayer || []
   const gtag = (...args: unknown[]) => {
     window.dataLayer?.push(args)
   }
-  gtag("consent", "update", {
-    analytics_storage: prefs.analytics ? "granted" : "denied",
-    ad_storage: prefs.marketing ? "granted" : "denied",
-    ad_user_data: prefs.marketing ? "granted" : "denied",
-    ad_personalization: prefs.marketing ? "granted" : "denied",
-  })
+  gtag("consent", "update", sinaisDoConsentMode(prefs))
+}
+
+/**
+ * O `consent default` do Consent Mode, que o layout roda antes do GTM.
+ *
+ * Tem que partir da escolha SALVA, não do padrão: o banner só manda o
+ * `update` no momento em que a pessoa salva, então um default fixo passaria
+ * por cima da escolha dela em toda carga seguinte.
+ *
+ * Roda antes da hidratação, então não importa nada: a chave, o padrão e a
+ * tabela de sinais entram no texto do script, e a validação é a mesma de
+ * `getStoredConsent`.
+ */
+export function scriptConsentDefault(): string {
+  return `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}(function(){var p=${JSON.stringify(DEFAULT_PREFERENCES)};try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEY)})||"null");if(c&&typeof c.analytics==="boolean"&&typeof c.marketing==="boolean"&&typeof c.timestamp==="string"){p={analytics:c.analytics,marketing:c.marketing};}}catch(e){}var m=${JSON.stringify(SINAL_POR_CATEGORIA)},s={functionality_storage:"granted",security_storage:"granted"};for(var k in m){s[k]=p[m[k]]?"granted":"denied";}gtag("consent","default",s);})();`
 }
 
 export const OPEN_PREFS_EVENT = "open-cookie-prefs"

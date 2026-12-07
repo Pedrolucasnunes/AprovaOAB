@@ -1993,10 +1993,59 @@ export const EDICAO_26: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+export const EDICAO_27: NewsletterEdicao = {
+  numero: 27,
+  subject: "☕ Café com OAB #27: a FGV está falando com você",
+  preheader:
+    "No 46º e no 47º, quase 4 em cada 10 enunciados se dirigiram a você. No 18º, eram 3. E uma matéria nunca fez isso.",
+  intro: [
+    "Hoje é 8 de dezembro, Dia da Justiça: é feriado na Justiça Federal, inclusive nos Tribunais Superiores (Lei 5.010/66, art. 62, IV). A contagem pra prova é que não tira folga. ⏳",
+    "No termômetro, uma mudança que passa batida de quem resolve questão solta: a FGV está cada vez mais colocando você dentro da história. 📊",
+    "E a questão da semana é um cliente que chega ao seu escritório com uma certeza. A orientação certa é dizer que, no caso dele, ela não vale. ⚖️",
+  ],
+  termometro:
+    "🟡 <strong>Um em cada três enunciados já fala com você.</strong> Contei, nas 28 provas do acervo e no caderno do 46º, quantos enunciados se dirigem ao candidato com a palavra “você” (sem contar fala de personagem entre aspas). Do 18º ao 27º eram 7%. Do 29º ao 37º, 15%. Do 38º ao 47º, <strong>33%</strong>. No 18º foram 3 questões de 80; no 46º, 32; no 47º, 31. 📈 <strong>E o seu papel é quase sempre o de advogado:</strong> o cliente procura você, consulta você, você ajuíza, você orienta. Nas 396 questões do acervo com “você”, em nenhuma você é o juiz, o promotor ou o delegado. 🔎 <strong>A exceção que chama atenção é Ética:</strong> das 232 questões de Ética do acervo, nenhuma fala com você, e as 8 do 46º também não. Lá o advogado é sempre o outro. 📏 <strong>Um detalhe pro relógio:</strong> do 38º ao 47º, o enunciado com “você” tem cerca de 20% mais texto que os outros (667 contra 559 caracteres, na mediana do acervo).",
+  questao: {
+    titulo: "🎯 A questão da semana: o cliente que chega com certeza",
+    fonte: "FGV · Exame de Ordem XLVII/2026 · questão 16 do caderno tipo 1",
+    enunciado:
+      "Antônio Silva, anos após adquirir a nacionalidade brasileira por naturalização, teve sua extradição requerida por Estado estrangeiro, em razão da suposta prática de crime comum cometido antes da conclusão do processo de naturalização. Ao ser cientificado do pedido, procurou você, como advogado(a), sustentando que, por ostentar a condição de brasileiro, não poderia ser entregue ao Estado requerente. Assinale a opção que expressa, corretamente, a orientação jurídica dada.",
+    alternativas: [
+      { letra: "A", texto: "O pedido poderá ser admitido, pois a Constituição da República autoriza a extradição do brasileiro naturalizado na situação concreta apresentada." },
+      { letra: "B", texto: "O pedido não poderá ser acolhido, pois a aquisição da nacionalidade brasileira impede a extradição por fatos praticados em momento anterior à naturalização." },
+      { letra: "C", texto: "A extradição somente poderá ser admitida se ficar demonstrado que o fato imputado corresponde ao tráfico ilícito de substâncias entorpecentes ou drogas afins." },
+      { letra: "D", texto: "A extradição dependerá da demonstração da gravidade da infração penal atribuída ao naturalizado, sendo irrelevante o momento em que ocorreu a sua naturalização." },
+    ],
+    gabarito: "A",
+    comentario:
+      "A Constituição resolve num inciso (art. 5º, LI): “<em>nenhum brasileiro será extraditado, salvo o naturalizado, em caso de crime comum, praticado antes da naturalização, ou de comprovado envolvimento em tráfico ilícito de entorpecentes e drogas afins, na forma da lei</em>”. Antônio é naturalizado, o crime é comum e veio antes da naturalização: cabe na primeira exceção. É a letra A. 🔍 A B é o que o cliente quer ouvir, mas a naturalização não apaga o crime anterior. A C troca uma exceção pela outra: o tráfico é a segunda porta, e aqui nem precisa dele. A D inventa um requisito de gravidade e ainda diz que o momento da naturalização não importa, quando é ele que decide. Resposta: <strong>A</strong>.",
+  },
+  pegadinha:
+    "A armadilha é advogar pelo desejo do cliente. Quando você é o advogado da história, a alternativa que o protege parece a resposta, mas o comando pede a orientação <strong>correta</strong>, não a mais favorável. 🎭 Antônio diz que é brasileiro, e é mesmo. O que ele não separa é nato de naturalizado. 🧠 <strong>Fixa assim:</strong> brasileiro nato nunca é extraditado; o naturalizado pode ser em dois casos, crime comum praticado antes da naturalização ou comprovado envolvimento em tráfico. E para o tráfico o inciso não exige que seja antes.",
+  noticia: {
+    titulo: "📰 Tá rolando: o 47º fechou, o 48º está chegando",
+    texto:
+      "📌 Na quinta passada (3/12), a OAB publicou o <a href=\"https://www.oab.org.br/noticia/64921/confira-o-resultado-definitivo-do-47-exame-de-ordem-unificado\" style=\"color:#c8a04a;font-weight:600;\">resultado definitivo da 2ª fase do 47º</a>, junto com as respostas aos recursos. Parabéns a quem passou! 🎉 Pra quem vai de 48º, a próxima data é <strong>4 de janeiro</strong>, com a divulgação dos locais da prova objetiva, e a prova é <strong>10 de janeiro</strong>. Todas as datas estão em <a href=\"" +
+      APP_URL +
+      "/editais/48-exame-oab\" style=\"color:#c8a04a;font-weight:600;\">aprovaoab.app.br/editais/48-exame-oab</a>.",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "Durante muito tempo, quem ganhasse outra nacionalidade podia perder a brasileira (salvo exceções), e a proteção contra a extradição ia junto. Foi assim que uma brasileira nata, naturalizada nos Estados Unidos, teve a perda da nacionalidade confirmada pelo STF e foi extraditada em janeiro de 2018, para responder pela morte do marido. A <strong>EC 131/2023</strong> mudou isso: hoje a perda só vem em duas hipóteses, o cancelamento judicial da naturalização (por fraude ou atentado contra a ordem constitucional e o Estado Democrático) ou o pedido expresso, desde que não deixe a pessoa apátrida. E quem renuncia ainda pode readquirir a nacionalidade originária (art. 12, §§ 4º e 5º). 🌎",
+  },
+  dica:
+    "São <strong>33 dias</strong> até 10 de janeiro. 🧭 Quando o enunciado falar com você, faça três coisas: leia primeiro a última frase, que diz se querem a orientação, a medida cabível ou a tese; marque de que lado você está; e responda pela regra, não pelo que ajuda o seu cliente. Reserve um pouco mais de tempo, porque esses enunciados costumam ser mais longos. 🎯 Pra saber onde você está nas matérias, o <a href=\"" +
+    APP_URL +
+    "/dashboard\" style=\"color:#c8a04a;font-weight:600;\">diagnóstico</a> leva 10 minutos e é de graça. Boa semana. 🍀",
+  examDays: 33,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_26
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_27

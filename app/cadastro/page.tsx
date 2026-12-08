@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 
 import { AuthShell } from "@/components/auth/auth-shell"
 import { CadastroForm } from "@/components/auth/cadastro-form"
+import { EMAIL_CADASTRO_COOKIE } from "@/lib/destino-apos-entrar"
 
 /**
  * Renderiza a cada requisição, e isso NÃO é detalhe de performance.
@@ -29,11 +31,11 @@ export const metadata: Metadata = {
 /**
  * Ver o comentário em `app/login/page.tsx` — mesma divisão servidor/cliente.
  *
- * `?email=` chega do formulário da newsletter na landing, que é um
+ * O e-mail chega do formulário da newsletter na landing, que é um
  * `<form method="get">` nativo apontando pra cá. Sem isso a pessoa digitaria o
- * mesmo endereço duas vezes. É só valor inicial de um campo que ela pode
- * editar: nada é gravado, e endereço malformado cai na validação normal do
- * `type="email"`.
+ * mesmo endereço duas vezes. O `proxy.ts` tira o `?email=` da URL e o entrega
+ * num cookie curto. É só valor inicial de um campo que ela pode editar: nada é
+ * gravado, e endereço malformado cai na validação normal do `type="email"`.
  *
  * `?plano=` chega dos botões de compra da vitrine. Com `passe` ou `pro`, quem
  * cria a conta vai direto para a tela de assinatura (`lib/destino-apos-entrar.ts`).
@@ -41,14 +43,15 @@ export const metadata: Metadata = {
 export default async function CadastroPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string; plano?: string }>
+  searchParams: Promise<{ plano?: string }>
 }) {
-  const { email, plano } = await searchParams
+  const [{ plano }, cookieStore] = await Promise.all([searchParams, cookies()])
+  const email = cookieStore.get(EMAIL_CADASTRO_COOKIE)?.value
 
   return (
     <AuthShell>
       <CadastroForm
-        emailInicial={typeof email === "string" ? email : ""}
+        emailInicial={email ?? ""}
         plano={typeof plano === "string" ? plano : undefined}
       />
     </AuthShell>

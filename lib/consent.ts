@@ -7,9 +7,12 @@ export type StoredConsent = ConsentPreferences & {
   timestamp: string
 }
 
+/** Disparado na janela quando a pessoa salva uma escolha. */
+export const CONSENT_CHANGED_EVENT = "consent-changed"
+
 const STORAGE_KEY = "aprovaoab_consent_v1"
 
-// Análise é ligada por padrão (legítimo interesse / opt-out — métricas anônimas).
+// Análise é ligada por padrão (legítimo interesse / opt-out — métricas de uso).
 // Marketing continua exigindo consentimento explícito (opt-in).
 export const DEFAULT_PREFERENCES: ConsentPreferences = {
   analytics: true,
@@ -49,6 +52,7 @@ export function setStoredConsent(prefs: ConsentPreferences): StoredConsent {
   }
   if (typeof window !== "undefined") {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
+    window.dispatchEvent(new CustomEvent(CONSENT_CHANGED_EVENT, { detail: record }))
   }
   return record
 }

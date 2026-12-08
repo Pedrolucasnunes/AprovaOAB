@@ -17,6 +17,13 @@ import { passeAVenda } from "@/lib/planos"
  */
 export const INTENCAO_COOKIE = "aoab_intencao"
 
+/**
+ * O e-mail digitado na newsletter da landing, a caminho do formulário de
+ * cadastro. O `proxy.ts` o tira da URL e o guarda aqui, para o endereço não
+ * ficar numa URL que as ferramentas de medição leem.
+ */
+export const EMAIL_CADASTRO_COOKIE = "aoab_email"
+
 /** Uma hora: o tempo de criar a conta, achar o código no e-mail e entrar. */
 export const INTENCAO_COOKIE_MAX_AGE = 60 * 60
 

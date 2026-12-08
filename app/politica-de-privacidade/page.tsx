@@ -23,7 +23,7 @@ export default function PoliticaDePrivacidadePage() {
         </Link>
 
         <h1 className="mb-2 text-3xl font-bold text-foreground">Política de Privacidade</h1>
-        <p className="mb-10 text-sm text-muted-foreground">Última atualização: maio de 2026</p>
+        <p className="mb-10 text-sm text-muted-foreground">Última atualização: dezembro de 2026</p>
 
         <div className="space-y-8 text-sm leading-7 text-muted-foreground">
           <section>
@@ -41,6 +41,7 @@ export default function PoliticaDePrivacidadePage() {
               <li><strong className="text-foreground">Dados de cadastro:</strong> nome completo e endereço de e-mail.</li>
               <li><strong className="text-foreground">Dados de autenticação:</strong> quando você usa o Login com Google, recebemos seu nome e e-mail fornecidos pelo Google.</li>
               <li><strong className="text-foreground">Dados de uso:</strong> respostas de questões, resultados de simulados e eventos da agenda de estudos.</li>
+              <li><strong className="text-foreground">Dados de pagamento:</strong> o pagamento é feito na Stripe. Guardamos o identificador de cliente e a situação da compra, nunca o número do cartão.</li>
               <li><strong className="text-foreground">Integração com Google Calendar:</strong> se você optar por conectar sua conta do Google Calendar, armazenamos tokens de acesso para criar e gerenciar eventos em seu calendário. Você pode revogar esse acesso a qualquer momento.</li>
             </ul>
           </section>
@@ -52,19 +53,26 @@ export default function PoliticaDePrivacidadePage() {
               <li>Personalizar sua experiência de estudos e gerar relatórios de desempenho.</li>
               <li>Sincronizar eventos de estudo com o Google Calendar, quando autorizado.</li>
               <li>Enviar comunicações importantes sobre sua conta (ex.: confirmação de e-mail).</li>
+              <li>Enviar a newsletter e ofertas do AprovaOAB, com opção de descadastro em cada e-mail.</li>
             </ul>
           </section>
 
           <section>
             <h2 className="mb-3 text-base font-semibold text-foreground">4. Compartilhamento de dados</h2>
             <p>
-              Não vendemos nem compartilhamos seus dados pessoais com terceiros para fins comerciais. Utilizamos os
-              seguintes serviços para operar a plataforma:
+              Não vendemos seus dados pessoais. Compartilhamos o necessário com os serviços que operam a plataforma, e
+              alguns deles processam dados fora do Brasil:
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><strong className="text-foreground">Supabase:</strong> banco de dados e autenticação.</li>
-              <li><strong className="text-foreground">Vercel:</strong> hospedagem da aplicação.</li>
+              <li><strong className="text-foreground">Vercel:</strong> hospedagem da aplicação e contagem de visitas sem cookies.</li>
               <li><strong className="text-foreground">Google APIs:</strong> autenticação via Google e integração com Google Calendar.</li>
+              <li><strong className="text-foreground">Stripe:</strong> pagamentos.</li>
+              <li><strong className="text-foreground">Resend:</strong> envio de e-mails (nome e endereço).</li>
+              <li><strong className="text-foreground">Microsoft Clarity:</strong> mapas de calor e gravação de navegação (categoria análise).</li>
+              <li><strong className="text-foreground">Sentry:</strong> registro de erros.</li>
+              <li><strong className="text-foreground">Cloudflare Turnstile:</strong> verificação de que quem se cadastra, entra ou pede e-mail de acesso é uma pessoa.</li>
+              <li><strong className="text-foreground">Upstash:</strong> limite de tentativas para proteger contra abuso.</li>
             </ul>
           </section>
 
@@ -101,19 +109,24 @@ export default function PoliticaDePrivacidadePage() {
             <p>
               Utilizamos <strong className="text-foreground">Google Tag Manager</strong> e{" "}
               <strong className="text-foreground">Google Analytics 4</strong> para coletar
-              métricas anônimas de uso — páginas visitadas, jornada dentro da plataforma e tipo
+              métricas de uso — páginas visitadas, jornada dentro da plataforma e tipo
               de dispositivo. Esses dados nos ajudam a entender quais funcionalidades ajudam mais
               na sua preparação.
             </p>
             <p className="mt-3">
               <strong className="text-foreground">Base legal:</strong> os cookies de{" "}
-              <strong className="text-foreground">análise</strong> (Google Analytics) são tratados
-              com fundamento no <strong className="text-foreground">legítimo interesse</strong>,
-              coletando apenas métricas anônimas — ficam ativos por padrão, e você pode recusá-los
-              a qualquer momento (opt-out). Já os cookies de{" "}
+              <strong className="text-foreground">análise</strong> (Google Analytics e Microsoft
+              Clarity) são tratados com fundamento no{" "}
+              <strong className="text-foreground">legítimo interesse</strong>. Eles registram como o
+              site é usado, incluindo gravações de navegação e mapas de calor no caso do Clarity,
+              ficam ativos por padrão, e você pode recusá-los a qualquer momento. Os cookies de{" "}
               <strong className="text-foreground">marketing</strong> dependem do seu{" "}
               <strong className="text-foreground">consentimento explícito</strong> e permanecem
-              desativados até que você os autorize. Tudo é controlado via Google Consent Mode v2.
+              desativados até que você os autorize.
+            </p>
+            <p className="mt-3">
+              Quando você compra, o nosso servidor registra a compra (produto e valor) no Google
+              Analytics, sem nome nem e-mail, se você não tiver recusado a análise.
             </p>
             <p className="mt-3">
               Você pode revisar ou alterar suas preferências a qualquer momento clicando em{" "}

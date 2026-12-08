@@ -14,12 +14,14 @@ const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID
 
 /**
  * Os sinais da Consent API v2 do Clarity (as chaves diferenciam maiúsculas). O
- * `ad_Storage` segue o marketing: concedido, o Clarity compartilha dados com a
- * Microsoft Ads. Sem mandá-lo, valeria o padrão deles.
+ * `ad_Storage` vai sempre negado, mesmo com o marketing aceito: concedido, o
+ * Clarity compartilha dados com a Microsoft Ads, onde não anunciamos, e a
+ * política de privacidade não declara esse compartilhamento. Tem que ser
+ * mandado: sem ele, valeria o padrão deles.
  */
-function sinaisDoClarity({ analytics, marketing }: ConsentPreferences) {
+function sinaisDoClarity({ analytics }: ConsentPreferences) {
   return {
-    ad_Storage: marketing ? "granted" : "denied",
+    ad_Storage: "denied",
     analytics_Storage: analytics ? "granted" : "denied",
   }
 }

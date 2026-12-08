@@ -482,6 +482,8 @@ Dois limites do Measurement Protocol:
 
 **Nenhum dado pessoal na URL de uma página:** o GA4 e o Clarity leem o endereço inteiro. O proxy troca o `/cadastro?email=` da newsletter da landing por um cookie curto (`aoab_email`). Parâmetro pessoal novo segue a mesma regra.
 
+**O banner de cookies** tem "Aceitar todos", "Só os necessários" (recusa análise e marketing) e "Personalizar". Aceitar e recusar têm o mesmo destaque. Recusar a análise vale para o GA4 (Consent Mode) e para o Clarity. Nenhuma ferramenta de marketing está instalada; a escolha de marketing só comanda os sinais de anúncio do Consent Mode. O texto do banner e o da política de privacidade andam juntos: mudança neles passa pelo Pedro.
+
 **O Consent Mode parte da escolha salva.** O `consent default` do layout (`scriptConsentDefault`, `lib/consent.ts`) lê o `localStorage` antes do GTM, e o banner só manda o `update` quando a pessoa salva. Um default fixo passaria por cima da escolha em toda carga. A tradução categoria → sinal do Consent Mode está numa tabela só (`SINAL_POR_CATEGORIA`), usada pelo script e pelo `pushConsentUpdate`.
 
 ### Métricas de ativação — `lib/services/metricas.ts` + `/admin/metricas`

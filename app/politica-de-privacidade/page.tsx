@@ -53,6 +53,7 @@ export default function PoliticaDePrivacidadePage() {
               <li>Personalizar sua experiência de estudos e gerar relatórios de desempenho.</li>
               <li>Sincronizar eventos de estudo com o Google Calendar, quando autorizado.</li>
               <li>Enviar comunicações importantes sobre sua conta (ex.: confirmação de e-mail).</li>
+              <li>Enviar a newsletter e ofertas do AprovaOAB, com opção de descadastro em cada e-mail.</li>
             </ul>
           </section>
 
@@ -64,13 +65,13 @@ export default function PoliticaDePrivacidadePage() {
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><strong className="text-foreground">Supabase:</strong> banco de dados e autenticação.</li>
-              <li><strong className="text-foreground">Vercel:</strong> hospedagem da aplicação.</li>
+              <li><strong className="text-foreground">Vercel:</strong> hospedagem da aplicação e contagem de visitas sem cookies.</li>
               <li><strong className="text-foreground">Google APIs:</strong> autenticação via Google e integração com Google Calendar.</li>
               <li><strong className="text-foreground">Stripe:</strong> pagamentos.</li>
               <li><strong className="text-foreground">Resend:</strong> envio de e-mails (nome e endereço).</li>
               <li><strong className="text-foreground">Microsoft Clarity:</strong> mapas de calor e gravação de navegação (categoria análise).</li>
               <li><strong className="text-foreground">Sentry:</strong> registro de erros.</li>
-              <li><strong className="text-foreground">Cloudflare Turnstile:</strong> verificação de que quem acessa o login é uma pessoa.</li>
+              <li><strong className="text-foreground">Cloudflare Turnstile:</strong> verificação de que quem se cadastra, entra ou pede e-mail de acesso é uma pessoa.</li>
               <li><strong className="text-foreground">Upstash:</strong> limite de tentativas para proteger contra abuso.</li>
             </ul>
           </section>

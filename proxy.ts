@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { TURMA_COOKIE, TURMA_COOKIE_MAX_AGE, slugValido } from "@/lib/turmas"
 import { SESSAO_COOKIE, SESSAO_COOKIE_MAX_AGE } from "@/lib/sessao"
 import { PAGINA_ACESSO_NEGADO } from "@/lib/acesso-negado"
-import { INTENCAO_COOKIE, INTENCAO_COOKIE_MAX_AGE } from "@/lib/destino-apos-entrar"
+import { INTENCAO_COOKIE, INTENCAO_COOKIE_MAX_AGE, EMAIL_CADASTRO_COOKIE } from "@/lib/destino-apos-entrar"
 
 export async function proxy(req: NextRequest) {
   const res = NextResponse.next()
@@ -122,6 +122,24 @@ export async function proxy(req: NextRequest) {
   if (user && (pathname === "/login" || pathname === "/cadastro")) {
     const destino = req.nextUrl.searchParams.has("plano") ? "/dashboard/assinar" : "/dashboard"
     return responder(NextResponse.redirect(new URL(destino, req.url)))
+  }
+
+  // `?email=` (o formulário da newsletter da landing) sai da URL antes de a
+  // página carregar: o GA4 e o Clarity leem o endereço inteiro, e dado pessoal
+  // não pode ir neles. O formulário recebe o e-mail pelo cookie.
+  if (!user && pathname === "/cadastro" && req.nextUrl.searchParams.has("email")) {
+    const limpa = req.nextUrl.clone()
+    const email = limpa.searchParams.get("email") ?? ""
+    limpa.searchParams.delete("email")
+    const r = NextResponse.redirect(limpa)
+    r.cookies.set(EMAIL_CADASTRO_COOKIE, email.slice(0, 254), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 5 * 60,
+      path: "/cadastro",
+    })
+    return responder(r)
   }
 
   if (user) {

@@ -2,7 +2,7 @@
 
 import Script from "next/script"
 import { useEffect, useState } from "react"
-import { getStoredConsent } from "@/lib/consent"
+import { CONSENT_CHANGED_EVENT, getStoredConsent, type StoredConsent } from "@/lib/consent"
 
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID
 
@@ -39,6 +39,18 @@ export function ClarityAnalytics() {
     const consent = getStoredConsent()
     if (consent && consent.analytics === false) return
     setAllowed(true)
+  }, [])
+
+  // Recusa com o Clarity já na página: apaga os cookies dele e pede que pare. Na
+  // carga seguinte ele nem é carregado.
+  useEffect(() => {
+    const aoMudar = (e: Event) => {
+      if ((e as CustomEvent<StoredConsent>).detail.analytics) return
+      const w = window as Window & { clarity?: (...args: unknown[]) => void }
+      w.clarity?.("consent", false)
+    }
+    window.addEventListener(CONSENT_CHANGED_EVENT, aoMudar)
+    return () => window.removeEventListener(CONSENT_CHANGED_EVENT, aoMudar)
   }, [])
 
   if (!CLARITY_ID || !allowed) return null

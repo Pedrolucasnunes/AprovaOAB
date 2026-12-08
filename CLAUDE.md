@@ -480,6 +480,8 @@ Dois limites do Measurement Protocol:
 
 **Evento de teste da Stripe (`livemode: false`) nunca chega aos painéis:** o `purchase` vai para o servidor de validação do GA4 (`/debug/mp/collect`, que não grava e responde o que está errado), e `checkout_iniciado` e `compra_confirmada` não são gravados. O `npm run dev` usa o banco de produção, e uma compra de teste entraria no funil como venda.
 
+**Nenhum dado pessoal na URL de uma página:** o GA4 e o Clarity leem o endereço inteiro. O proxy troca o `/cadastro?email=` da newsletter da landing por um cookie curto (`aoab_email`). Parâmetro pessoal novo segue a mesma regra.
+
 **O Consent Mode parte da escolha salva.** O `consent default` do layout (`scriptConsentDefault`, `lib/consent.ts`) lê o `localStorage` antes do GTM, e o banner só manda o `update` quando a pessoa salva. Um default fixo passaria por cima da escolha em toda carga. A tradução categoria → sinal do Consent Mode está numa tabela só (`SINAL_POR_CATEGORIA`), usada pelo script e pelo `pushConsentUpdate`.
 
 ### Métricas de ativação — `lib/services/metricas.ts` + `/admin/metricas`

@@ -12,7 +12,7 @@ export const CONSENT_CHANGED_EVENT = "consent-changed"
 
 const STORAGE_KEY = "aprovaoab_consent_v1"
 
-// Análise é ligada por padrão (legítimo interesse / opt-out — métricas anônimas).
+// Análise é ligada por padrão (legítimo interesse / opt-out — métricas de uso).
 // Marketing continua exigindo consentimento explícito (opt-in).
 export const DEFAULT_PREFERENCES: ConsentPreferences = {
   analytics: true,

@@ -2,9 +2,27 @@
 
 import Script from "next/script"
 import { useEffect, useState } from "react"
-import { CONSENT_CHANGED_EVENT, getStoredConsent, type StoredConsent } from "@/lib/consent"
+import {
+  CONSENT_CHANGED_EVENT,
+  DEFAULT_PREFERENCES,
+  getStoredConsent,
+  type ConsentPreferences,
+  type StoredConsent,
+} from "@/lib/consent"
 
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID
+
+/**
+ * Os sinais da Consent API v2 do Clarity (as chaves diferenciam maiúsculas). O
+ * `ad_Storage` segue o marketing: concedido, o Clarity compartilha dados com a
+ * Microsoft Ads. Sem mandá-lo, valeria o padrão deles.
+ */
+function sinaisDoClarity({ analytics, marketing }: ConsentPreferences) {
+  return {
+    ad_Storage: marketing ? "granted" : "denied",
+    analytics_Storage: analytics ? "granted" : "denied",
+  }
+}
 
 /**
  * Microsoft Clarity (heatmap + gravação de sessão).
@@ -32,32 +50,33 @@ const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID
  * por ganho não demonstrado é troca ruim.
  */
 export function ClarityAnalytics() {
-  const [allowed, setAllowed] = useState(false)
+  // A escolha com que o Clarity foi carregado; `null` é "não carregar".
+  const [inicial, setInicial] = useState<ConsentPreferences | null>(null)
 
   useEffect(() => {
     if (!CLARITY_ID) return
     const consent = getStoredConsent()
     if (consent && consent.analytics === false) return
-    setAllowed(true)
+    setInicial(consent ?? DEFAULT_PREFERENCES)
   }, [])
 
-  // Recusa com o Clarity já na página: apaga os cookies dele e pede que pare. Na
-  // carga seguinte ele nem é carregado.
+  // Mudança de escolha com o Clarity já na página. Recusar a análise apaga os
+  // cookies dele, mas a coleta sem cookies segue até a próxima carga, em que ele
+  // nem é carregado.
   useEffect(() => {
     const aoMudar = (e: Event) => {
-      if ((e as CustomEvent<StoredConsent>).detail.analytics) return
       const w = window as Window & { clarity?: (...args: unknown[]) => void }
-      w.clarity?.("consent", false)
+      w.clarity?.("consentv2", sinaisDoClarity((e as CustomEvent<StoredConsent>).detail))
     }
     window.addEventListener(CONSENT_CHANGED_EVENT, aoMudar)
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, aoMudar)
   }, [])
 
-  if (!CLARITY_ID || !allowed) return null
+  if (!CLARITY_ID || !inicial) return null
 
   return (
     <Script id="clarity-init" strategy="afterInteractive">
-      {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_ID}");`}
+      {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_ID}");window.clarity("consentv2",${JSON.stringify(sinaisDoClarity(inicial))});`}
     </Script>
   )
 }

@@ -470,7 +470,7 @@ O funil de venda do Passe 48º é medido em dois lugares, com papéis diferentes
 - a tela manda ao `/api/stripe/passe` a escolha do banner (`consentimento`). O servidor não lê o `localStorage`, e o cookie `_ga` fica no navegador depois de a pessoa recusar, então **ter o cookie não prova consentimento**. Corpo ausente ou em outro formato conta como recusa;
 - com análise consentida, a rota lê o `client_id` do `_ga` e o `session_id` do `_ga_<ID>` (o cookie de sessão tem dois formatos, `GS1` e `GS2`, e os dois são lidos) e os grava na **metadata da sessão de checkout**, nunca na do pagamento. O webhook os lê de volta;
 - **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`; existe ainda `validado`, só em evento de teste, que não é gravado), que é a cobertura do GA4 no funil;
-- `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id` e sem e-mail: a política de privacidade promete métricas anônimas na análise.
+- `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id`: a política de privacidade diz que a compra vai ao GA4 sem nome nem e-mail.
 
 Dois limites do Measurement Protocol:
 - **a compra só se liga à visita (e à origem dela) se chegar até 24 h depois do início da sessão do GA.** A sessão de checkout do Passe vence em até 24 h, então um Pix pago no fim do prazo pode entrar sem origem;
@@ -482,7 +482,7 @@ Dois limites do Measurement Protocol:
 
 **Nenhum dado pessoal na URL de uma página:** o GA4 e o Clarity leem o endereço inteiro. O proxy troca o `/cadastro?email=` da newsletter da landing por um cookie curto (`aoab_email`). Parâmetro pessoal novo segue a mesma regra.
 
-**O banner de cookies** tem "Aceitar todos", "Só os necessários" (recusa análise e marketing) e "Personalizar". Aceitar e recusar têm o mesmo destaque. Recusar a análise vale para o GA4 (Consent Mode) e para o Clarity. Nenhuma ferramenta de marketing está instalada; a escolha de marketing só comanda os sinais de anúncio do Consent Mode. O texto do banner e o da política de privacidade andam juntos: mudança neles passa pelo Pedro.
+**O banner de cookies** tem "Aceitar todos", "Só os necessários" (recusa análise e marketing) e "Personalizar". Aceitar e recusar têm o mesmo destaque. Recusar a análise vale para o GA4 (Consent Mode) e para o Clarity; no Clarity já carregado, os cookies são apagados e a coleta sem cookies segue até a próxima carga. Nenhuma ferramenta própria de anúncios está instalada; a escolha de marketing comanda os sinais de anúncio do Consent Mode e o `ad_Storage` do Clarity (Consent API v2), que concedido compartilha dados com a Microsoft Ads. Todo carregamento do Clarity manda os dois sinais. O texto do banner e o da política de privacidade andam juntos: mudança neles passa pelo Pedro.
 
 **O Consent Mode parte da escolha salva.** O `consent default` do layout (`scriptConsentDefault`, `lib/consent.ts`) lê o `localStorage` antes do GTM, e o banner só manda o `update` quando a pessoa salva. Um default fixo passaria por cima da escolha em toda carga. A tradução categoria → sinal do Consent Mode está numa tabela só (`SINAL_POR_CATEGORIA`), usada pelo script e pelo `pushConsentUpdate`.
 

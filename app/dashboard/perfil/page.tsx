@@ -425,7 +425,7 @@ export default function PerfilPage() {
                           <span className="text-lg font-semibold text-foreground">Plano Grátis</span>
                           <Badge variant="secondary">Ativo</Badge>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · Sem simulados</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · 1 simulado completo</p>
                       </div>
                       {/* Durante a venda do Passe ele é a única oferta paga, e o
                           teste do Pro nem chega a ser elegível (`proAVenda`). */}

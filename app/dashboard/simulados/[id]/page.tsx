@@ -13,6 +13,7 @@ import { BarraProgresso } from "@/components/simulado/barra-progresso"
 import { MapaDaProva } from "@/components/simulado/mapa-da-prova"
 import { QuestaoProva, LETRAS, type Letra } from "@/components/simulado/questao-prova"
 import { ResultadoHero } from "@/components/simulado/resultado-hero"
+import { OfertaResultado } from "@/components/simulado/oferta-resultado"
 import { MapaResultado } from "@/components/simulado/mapa-resultado"
 import { OndePerdeuPontos } from "@/components/simulado/onde-perdeu-pontos"
 import { GabaritoComentado } from "@/components/simulado/gabarito-comentado"
@@ -401,6 +402,9 @@ export default function SimuladoPage({ params }: { params: Promise<{ id: string 
     // escolha do próximo passo no topo). Calculada aqui uma vez, elas não têm
     // como discordar sobre o que aconteceu na prova.
     const curva = resultado.temOrdem ? curvaDaProva(resultado.gabarito) : null
+    // `gratis`: este simulado É o grátis (pela marca); `free`: quem vê está no plano Grátis.
+    const free = resultado.plano === "free"
+    const gratis = resultado.simuladoGratis === true
 
     return (
       // Largura capada e centrada — a única tela do dashboard que faz isso, e
@@ -430,9 +434,11 @@ export default function SimuladoPage({ params }: { params: Promise<{ id: string 
             </p>
           </div>
 
-          <Button asChild variant="ghost">
-            <Link href="/dashboard/simulados">Novo simulado</Link>
-          </Button>
+          {!gratis && (
+            <Button asChild variant="ghost">
+              <Link href="/dashboard/simulados">Novo simulado</Link>
+            </Button>
+          )}
         </div>
 
         {/* Hierarquia em dois níveis, e é isso que o cartão único não dava: o
@@ -448,7 +454,11 @@ export default function SimuladoPage({ params }: { params: Promise<{ id: string 
           notaDeCorte={resultado.notaDeCorte}
           percentual={resultado.percentual ?? 0}
           anterior={resultado.anterior}
+          treinoCurto={free}
+          ofertaNaTela={gratis}
         />
+
+        {gratis && <OfertaResultado />}
 
         {resultado.temOrdem && (
           <MapaResultado gabarito={resultado.gabarito} curva={curva} />

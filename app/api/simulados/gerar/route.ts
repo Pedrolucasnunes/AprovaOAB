@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth-server"
 import { rateLimit } from "@/lib/rate-limit"
 import { logError, logWarning } from "@/lib/logger"
+import { EVENTOS, track } from "@/lib/events"
+import { lerMarcaDoGratis } from "@/lib/services/simulado-gratis"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 // Distribuição da 1ª fase da OAB (FGV) — soma 80. Chave = nome da matéria em `subjects.name`.
@@ -44,14 +46,6 @@ export async function POST(req: NextRequest) {
   const userId = user.id
 
   try {
-    // `plano` vem do guard — mesma linha de `users` que o `role`.
-    if (plano === "free") {
-      return NextResponse.json(
-        { error: "Simulados completos são exclusivos do plano Pro.", upgrade: true },
-        { status: 403 }
-      )
-    }
-
     // No máximo 1 simulado em andamento por vez (acertos null = não finalizado).
     const { data: emAndamento } = await supabase
       .from("simulados")
@@ -67,6 +61,22 @@ export async function POST(req: NextRequest) {
         { error: "Você já tem um simulado em andamento.", emAndamento: emAndamento.id },
         { status: 409 }
       )
+    }
+
+    // Plano grátis: um simulado por conta. `plano` vem do guard (mesma linha de
+    // `users` que o `role`); a marca do simulado grátis é lida só aqui, e só
+    // para este plano, para não pesar no guard nem tocar quem é pago.
+    if (plano === "free") {
+      const marca = await lerMarcaDoGratis(userId)
+      if (marca.erro) {
+        return NextResponse.json({ error: "Erro ao montar simulado" }, { status: 500 })
+      }
+      if (marca.id) {
+        return NextResponse.json(
+          { error: "Você já usou o seu simulado grátis.", upgrade: true, gratisUsado: true },
+          { status: 403 }
+        )
+      }
     }
 
     // Em paralelo: mapa de matérias + questões que o usuário já viu em simulados anteriores.
@@ -196,6 +206,42 @@ export async function POST(req: NextRequest) {
       logError(aError, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "insert-attempts" })
       await supabaseAdmin.from("simulados").delete().eq("id", simulado.id).eq("user_id", userId)
       return NextResponse.json({ error: aError.message }, { status: 500 })
+    }
+
+    if (plano === "free") {
+      // A reserva é o passo atômico: `.is("simulado_gratis_id", null)` só deixa
+      // UMA de duas requisições simultâneas gravar a marca. Quem perde desfaz o
+      // simulado que acabou de criar. A leitura lá em cima só poupa o trabalho.
+      const { data: reservado, error: rsvError } = await supabaseAdmin
+        .from("users")
+        .update({ simulado_gratis_id: simulado.id })
+        .eq("id", userId)
+        .is("simulado_gratis_id", null)
+        .select("id")
+
+      if (rsvError || !reservado || reservado.length === 0) {
+        // Se o desfazer falhar, sobra uma prova em andamento sem reserva (um
+        // segundo simulado grátis): por isso cada erro vai ao Sentry.
+        const { error: limpaAttempts } = await supabaseAdmin
+          .from("simulado_attempts").delete().eq("simulado_id", simulado.id).eq("user_id", userId)
+        if (limpaAttempts) {
+          logError(limpaAttempts, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "desfazer-attempts" })
+        }
+        const { error: limpaSimulado } = await supabaseAdmin
+          .from("simulados").delete().eq("id", simulado.id).eq("user_id", userId)
+        if (limpaSimulado) {
+          logError(limpaSimulado, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "desfazer-simulado" })
+        }
+        if (rsvError) {
+          logError(rsvError, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "reservar-simulado-gratis" })
+          return NextResponse.json({ error: "Erro ao montar simulado" }, { status: 500 })
+        }
+        return NextResponse.json(
+          { error: "Você já usou o seu simulado grátis.", upgrade: true, gratisUsado: true },
+          { status: 403 }
+        )
+      }
+      void track(userId, EVENTOS.SIMULADO_GRATIS_INICIADO)
     }
 
     return NextResponse.json({ simuladoId: simulado.id }, { status: 201 })

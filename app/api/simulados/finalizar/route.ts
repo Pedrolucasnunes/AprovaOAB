@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth-server"
 import { logError } from "@/lib/logger"
 import { carregarResultadoSimulado } from "@/lib/services/simulado-resultado"
 import { contarEstados } from "@/lib/simulado-resultado"
+import { EVENTOS, track } from "@/lib/events"
+import { ehSimuladoGratis } from "@/lib/services/simulado-gratis"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export async function POST(req: NextRequest) {
-  const { user, supabase, error } = await requireUser()
+  const { user, supabase, plano, error } = await requireUser()
   if (error) return error
 
   const userId = user.id
@@ -61,5 +63,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: uError.message }, { status: 500 })
   }
 
-  return NextResponse.json({ ...resultado, percentual }, { status: 200 })
+  // O resultado diz se ESTE simulado é o grátis (pela marca, não pelo plano de
+  // quem olha): é isso que liga a oferta da tela e o evento.
+  const simuladoGratis = await ehSimuladoGratis(plano, userId, simuladoId)
+  if (simuladoGratis) {
+    void track(userId, EVENTOS.SIMULADO_GRATIS_FINALIZADO, { acertos, percentual })
+  }
+
+  return NextResponse.json({ ...resultado, percentual, plano, simuladoGratis }, { status: 200 })
 }

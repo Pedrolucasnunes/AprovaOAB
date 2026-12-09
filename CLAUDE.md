@@ -268,7 +268,7 @@ Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados 
 |---|---|---|
 | Questões (treino avulso) | 10/dia | Ilimitado |
 | Treino inteligente | ✅ | ✅ |
-| Simulados completos (80 questões) | ❌ | ✅ |
+| Simulados completos (80 questões) | 1 por conta | ✅ |
 
 (Internamente o gate é sempre `plano === "free"` vs. pago, sobre o plano de ACESSO do `requireUser()`: o Passe no prazo conta como Pro, e um eventual `"aprovacao"` legado também.)
 
@@ -278,7 +278,7 @@ Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados 
 - `carregarDiasNoTeto` **só pode ser chamada dentro do ramo do 403**. É consulta extra; no caminho de sucesso vira custo por resposta. Quem já tem `question_attempts` em memória (o `/api/dashboard`) usa `contarDiasNoTeto` direto, sem I/O.
 - **Gravação em `simulados`, `simulado_attempts` e `simulado_respostas` é só pelo servidor, com `supabaseAdmin`**, nas rotas de `app/api/simulados`. A service role ignora a RLS, então cada operação confere o dono (`user_id` do usuário autenticado, ou ids tirados de uma consulta filtrada por ele). Rota nova que grave ali segue a mesma regra. A leitura continua com o cliente do usuário. No banco, `anon` e `authenticated` não têm policy nem grant de escrita nessas tabelas (`supabase/migrations/20261208_simulados_write_server_only.sql`; para desfazer, `supabase/diagnostics/20261208_simulados_write_server_only_rollback.sql`, **antes** de reverter o código).
 - Quem lê "o último simulado" filtra os finalizados (`percentual` não nulo): o em andamento tem nota nula.
-- Simulados: gate em `app/api/simulados/gerar/route.ts` — verifica o `plano` do guard (`=== "free"`) e retorna 403 com `{ upgrade: true }`. Na prática o free **não chega nesse 403**: a tela troca o botão por trial/assinar, então o 403 é backstop pra plano trocado no meio da sessão.
+- Simulados: gate em `app/api/simulados/gerar/route.ts`. **O plano Grátis tem um simulado por conta**: a marca é `users.simulado_gratis_id` (texto, sem chave estrangeira, só o servidor escreve; migration `20261209_simulado_gratis.sql`), lida no servidor só para o free (`gerar`, a exclusão e o resultado, por `lib/services/simulado-gratis.ts`), nunca no `requireUser()`; a tela de simulados lê a própria linha pelo cliente do aluno, que não consegue escrevê-la. A reserva usa `.is("simulado_gratis_id", null)` para ser atômica; quem perde a corrida desfaz o simulado criado. Já usado: 403 `{ upgrade: true, gratisUsado: true }`. A única devolução é a exclusão de uma prova **sem nenhuma resposta** (aberta e abandonada). O resultado traz `simuladoGratis` (a marca é DESTE simulado, não o plano de quem olha: um ex-Pro ou um Passe vencido abre simulados antigos que nunca foram o grátis) e a tela mostra `OfertaResultado` (Passe durante a venda, Pro depois), medida como `parede_cta_clicado` com `origem: "simulado_resultado"`; os eventos `simulado_gratis_iniciado` e `simulado_gratis_finalizado` saem do servidor. A copy não promete comentário em toda questão: cerca de 4 em cada 10 não têm. Brecha aceita: abrir o grátis, ler os enunciados e excluir sem responder devolve o grátis, sem limite; não vaza gabarito.
 
 ### A parede do limite diário
 

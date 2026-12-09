@@ -40,9 +40,15 @@ export default function SimuladosPage() {
   const [emAndamento, setEmAndamento] = useState<SimuladoEmAndamento[]>([])
   const [plano, setPlano] = useState<string>("free")
   const [trialUsed, setTrialUsed] = useState(false)
+  // Plano Grátis: o simulado grátis já foi usado? Desconhecido conta como não
+  // usado: quem decide é o servidor, que recusa com `gratisUsado`.
+  const [gratisUsado, setGratisUsado] = useState(false)
+  // O id do simulado grátis, para o aviso de exclusão aparecer só nele.
+  const [gratisId, setGratisId] = useState<string | null>(null)
 
   const trialDisponivel =
     isTrialEnabledClient() && plano === "free" && !trialUsed
+  const gratisDisponivel = plano === "free" && !gratisUsado && !loadingHistorico
 
   // O simulado não tem parede: o free nunca chega a tentar, porque o botão já é
   // trial/assinar. Então o gatilho que medimos é o clique neste hero — o
@@ -72,8 +78,20 @@ export default function SimuladosPage() {
       setSimuladosRealizados(todos.filter((s: any) => s.acertos !== null))
       setEmAndamento(todos.filter((s: any) => s.acertos === null))
       // Plano de ACESSO: quem tem o Passe no prazo faz simulado como o Pro.
-      setPlano(planoDeAcesso(usuarioRes.data?.plano ?? "free", usuarioRes.data?.acesso_ate))
+      const planoDeAcessoAtual = planoDeAcesso(usuarioRes.data?.plano ?? "free", usuarioRes.data?.acesso_ate)
+      setPlano(planoDeAcessoAtual)
       setTrialUsed(usuarioRes.data?.trial_used ?? false)
+      // Consulta à parte, só para o Grátis: se a coluna falhar, a tela não perde
+      // o plano de quem é pago.
+      if (planoDeAcessoAtual === "free") {
+        const { data: marca } = await supabase
+          .from("users")
+          .select("simulado_gratis_id")
+          .eq("id", user.id)
+          .single()
+        setGratisUsado(Boolean(marca?.simulado_gratis_id))
+        setGratisId((marca?.simulado_gratis_id as string | null) ?? null)
+      }
       setLoadingHistorico(false)
     }
     init()
@@ -90,6 +108,11 @@ export default function SimuladosPage() {
       })
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 403 && data.gratisUsado) {
+          toast.info("Você já usou o seu simulado grátis.")
+          setGratisUsado(true)
+          return
+        }
         if (res.status === 403 && data.upgrade) {
           // Backstop do servidor: a UI já troca o botão pro free, então cair
           // aqui significa plano mudado no meio da sessão. Explica antes de
@@ -253,14 +276,20 @@ export default function SimuladosPage() {
               Simulado completo · 1ª fase OAB
             </div>
             <h2 className="text-2xl font-extrabold text-foreground mb-2">
-              {plano === "free" ? "O simulado mostra se você passaria hoje" : "Simule a prova da OAB"}
+              {gratisDisponivel
+                ? "Você tem um simulado completo grátis"
+                : plano === "free"
+                  ? "O simulado mostra se você passaria hoje"
+                  : "Simule a prova da OAB"}
             </h2>
             {/* Copy diferente pro free de propósito: aqui não existe parede (o
                 botão já é trial/assinar), então este hero É o momento de
                 conversão do simulado. Ele diz o que o produto entrega, não o
                 que o plano bloqueia. */}
             <p className="text-sm text-muted-foreground max-w-lg">
-              {plano === "free"
+              {gratisDisponivel
+                ? "80 questões em 5 horas, com a estrutura e o peso de matéria da FGV, e o relatório que mostra se você passaria e onde perde pontos. É um simulado grátis por conta. O cronômetro de 5 horas começa quando você abre a prova e não para."
+                : plano === "free"
                 ? "Réplica fiel da estrutura oficial: 80 questões em 5 horas, com o mesmo peso de matéria da FGV. É a única medição que responde \"eu passaria?\" — treino avulso não prevê a prova."
                 : "Réplica fiel da estrutura oficial: 80 questões em 5 horas, com peso por disciplina igual ao exame. Use para medir seu nível real e calibrar a estratégia."}
             </p>
@@ -280,7 +309,20 @@ export default function SimuladosPage() {
             </div>
           </div>
           <div className="shrink-0 self-center">
-            {plano === "free" ? (
+            {gratisDisponivel ? (
+              <Button
+                size="lg"
+                className="gap-2 text-base font-semibold px-6"
+                onClick={() => iniciarSimulado()}
+                disabled={loading}
+              >
+                {loading ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Gerando...</>
+                ) : (
+                  <>Fazer meu simulado grátis <ArrowRight className="h-4 w-4" /></>
+                )}
+              </Button>
+            ) : plano === "free" ? (
               passeAVenda() ? (
                 // Com o Passe à venda, ele é a única oferta paga, também aqui.
                 <Button
@@ -431,6 +473,9 @@ export default function SimuladosPage() {
                   {confirmarExclusao?.titulo ?? "Simulado OAB"} — {confirmarExclusao ? formatDate(confirmarExclusao.created_at) : ""}
                 </p>
                 <p className="text-destructive/80">Esta ação não pode ser desfeita.</p>
+                {confirmarExclusao && confirmarExclusao.id === gratisId && (
+                  <p>No plano Grátis, o simulado grátis não volta depois de excluído, a não ser que você ainda não tenha respondido nenhuma questão.</p>
+                )}
               </div>
             </DialogDescription>
           </DialogHeader>

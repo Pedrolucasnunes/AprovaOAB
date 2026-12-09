@@ -55,6 +55,11 @@ export interface ResultadoSimulado {
    * para decidir se mostra a oferta do Passe.
    */
   plano?: "free" | "pro" | "aprovacao"
+  /**
+   * Este simulado é o grátis da pessoa (pela marca em `users`, não pelo plano
+   * de quem olha). Também acrescentado pelas rotas, só para o plano Grátis.
+   */
+  simuladoGratis?: boolean
 }
 
 interface LinhaSimulado {

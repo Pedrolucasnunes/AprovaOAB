@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth-server"
 import { rateLimit } from "@/lib/rate-limit"
 import { logError, logWarning } from "@/lib/logger"
 import { EVENTOS, track } from "@/lib/events"
+import { lerMarcaDoGratis } from "@/lib/services/simulado-gratis"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 // Distribuição da 1ª fase da OAB (FGV) — soma 80. Chave = nome da matéria em `subjects.name`.
@@ -66,17 +67,11 @@ export async function POST(req: NextRequest) {
     // `users` que o `role`); a marca do simulado grátis é lida só aqui, e só
     // para este plano, para não pesar no guard nem tocar quem é pago.
     if (plano === "free") {
-      const { data: conta, error: contaError } = await supabaseAdmin
-        .from("users")
-        .select("simulado_gratis_id")
-        .eq("id", userId)
-        .single()
-
-      if (contaError) {
-        logError(contaError, { area: "simulados-gerar", userId, phase: "ler-simulado-gratis" })
+      const marca = await lerMarcaDoGratis(userId)
+      if (marca.erro) {
         return NextResponse.json({ error: "Erro ao montar simulado" }, { status: 500 })
       }
-      if (conta?.simulado_gratis_id) {
+      if (marca.id) {
         return NextResponse.json(
           { error: "Você já usou o seu simulado grátis.", upgrade: true, gratisUsado: true },
           { status: 403 }
@@ -225,8 +220,18 @@ export async function POST(req: NextRequest) {
         .select("id")
 
       if (rsvError || !reservado || reservado.length === 0) {
-        await supabaseAdmin.from("simulado_attempts").delete().eq("simulado_id", simulado.id).eq("user_id", userId)
-        await supabaseAdmin.from("simulados").delete().eq("id", simulado.id).eq("user_id", userId)
+        // Se o desfazer falhar, sobra uma prova em andamento sem reserva (um
+        // segundo simulado grátis): por isso cada erro vai ao Sentry.
+        const { error: limpaAttempts } = await supabaseAdmin
+          .from("simulado_attempts").delete().eq("simulado_id", simulado.id).eq("user_id", userId)
+        if (limpaAttempts) {
+          logError(limpaAttempts, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "desfazer-attempts" })
+        }
+        const { error: limpaSimulado } = await supabaseAdmin
+          .from("simulados").delete().eq("id", simulado.id).eq("user_id", userId)
+        if (limpaSimulado) {
+          logError(limpaSimulado, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "desfazer-simulado" })
+        }
         if (rsvError) {
           logError(rsvError, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "reservar-simulado-gratis" })
           return NextResponse.json({ error: "Erro ao montar simulado" }, { status: 500 })

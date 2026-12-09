@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth-server"
 import { carregarResultadoSimulado } from "@/lib/services/simulado-resultado"
+import { ehSimuladoGratis } from "@/lib/services/simulado-gratis"
 
 export async function GET(
   _req: NextRequest,
@@ -25,5 +26,6 @@ export async function GET(
     )
   }
 
-  return NextResponse.json({ ...resultado, plano })
+  const simuladoGratis = await ehSimuladoGratis(plano, user.id, simuladoId)
+  return NextResponse.json({ ...resultado, plano, simuladoGratis })
 }

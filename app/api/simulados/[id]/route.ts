@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth-server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { logError } from "@/lib/logger"
+import { lerMarcaDoGratis } from "@/lib/services/simulado-gratis"
 
 const DURACAO_SIMULADO_SEG = 5 * 60 * 60 // 5 horas
 
@@ -93,7 +95,7 @@ export async function DELETE(
   }
 
   // Busca attempts para deletar respostas relacionadas
-  const { data: attempts } = await supabase
+  const { data: attempts, error: attError } = await supabase
     .from("simulado_attempts")
     .select("id")
     .eq("simulado_id", simuladoId)
@@ -101,19 +103,17 @@ export async function DELETE(
 
   // As exclusões vão pela service role: os ids saem só dos attempts deste usuário.
   let devolveGratis = false
-  if (plano === "free") {
-    const { data: conta } = await supabaseAdmin
-      .from("users")
-      .select("simulado_gratis_id")
-      .eq("id", user.id)
-      .single()
-    if (conta?.simulado_gratis_id === simuladoId) {
-      const { data: respondida } = await supabase
+  // Só devolve com TODAS as leituras certas: leitura que falha não pode virar
+  // "sem resposta".
+  if (plano === "free" && !attError) {
+    const marca = await lerMarcaDoGratis(user.id)
+    if (!marca.erro && marca.id === simuladoId) {
+      const { data: respondida, error: respError } = await supabase
         .from("simulado_respostas")
         .select("attempt_id")
         .in("attempt_id", (attempts ?? []).map((a) => a.id))
         .limit(1)
-      devolveGratis = (respondida ?? []).length === 0
+      devolveGratis = !respError && (respondida ?? []).length === 0
     }
   }
 
@@ -124,17 +124,6 @@ export async function DELETE(
 
   await supabaseAdmin.from("simulado_attempts").delete().eq("simulado_id", simuladoId).eq("user_id", user.id)
 
-  // O simulado grátis só volta se a prova foi aberta e abandonada, sem nenhuma
-  // resposta. Com resposta, excluir não devolve (senão bastaria excluir e gerar
-  // outro). O que falhar aqui não impede a exclusão.
-  if (plano === "free" && devolveGratis) {
-    await supabaseAdmin
-      .from("users")
-      .update({ simulado_gratis_id: null })
-      .eq("id", user.id)
-      .eq("simulado_gratis_id", simuladoId)
-  }
-
   const { error: delError } = await supabaseAdmin
     .from("simulados")
     .delete()
@@ -143,6 +132,20 @@ export async function DELETE(
 
   if (delError) {
     return NextResponse.json({ error: delError.message }, { status: 500 })
+  }
+
+  // O simulado grátis só volta DEPOIS da exclusão feita, e só se a prova foi
+  // aberta e abandonada, sem nenhuma resposta. Com resposta, excluir não devolve
+  // (senão bastaria excluir e gerar outro). Falhar aqui não desfaz a exclusão.
+  if (devolveGratis) {
+    const { error: devError } = await supabaseAdmin
+      .from("users")
+      .update({ simulado_gratis_id: null })
+      .eq("id", user.id)
+      .eq("simulado_gratis_id", simuladoId)
+    if (devError) {
+      logError(devError, { area: "simulados-excluir", userId: user.id, simuladoId, phase: "devolver-gratis" })
+    }
   }
 
   return NextResponse.json({ success: true })

@@ -106,13 +106,12 @@ function textoDaPeca(peca: Peca, agora: Date): Texto {
     const dias = diasAteAProva(agora)
     return {
       assunto: `Faltam ${dias} dias para a 1ª fase`,
-      preheader: "Um simulado completo agora mostra onde vale gastar as próximas semanas.",
+      preheader: `Com ${dias} dias, o tempo rende mais onde você perde ponto.`,
       titulo: `${dias} dias para a 1ª fase`,
       blocos: [
-        `A 1ª fase do 48º Exame é em ${prova}, daqui a ${dias} dias. Com esse prazo, o tempo rende mais nas matérias em que você perde ponto, e um simulado completo é o jeito mais rápido de descobrir quais são.`,
-        "Se ajudar, um roteiro simples: um simulado agora, o treino focado no que o relatório apontar e outro simulado no começo de janeiro para comparar.",
+        `A 1ª fase do 48º Exame é em ${prova}, daqui a ${dias} dias. Com esse prazo, o tempo rende mais nas matérias em que você perde ponto. O treino do AprovaOAB já dá prioridade às suas matérias mais fracas e é grátis, dentro das 10 questões por dia.`,
       ],
-      destaque: `O ${PASSE_NOME} libera os simulados completos, as questões sem limite e o treino nos seus erros até ${acessoAte}. ${PRECO_PASSE}, uma vez só, no Pix ou no cartão, sem renovação.`,
+      destaque: `O ${PASSE_NOME} libera os simulados completos de 80 questões, com o relatório por matéria, e as questões sem o limite de 10 por dia, até ${acessoAte}. ${PRECO_PASSE}, uma vez só, no Pix ou no cartão, sem renovação.`,
       rodape: `A venda vai até ${PASSE_VENDA_ATE_TEXTO}. Se você está no ritmo com o plano grátis, continue nele.`,
     }
   }

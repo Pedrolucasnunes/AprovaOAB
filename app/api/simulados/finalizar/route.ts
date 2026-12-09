@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth-server"
 import { logError } from "@/lib/logger"
 import { carregarResultadoSimulado } from "@/lib/services/simulado-resultado"
 import { contarEstados } from "@/lib/simulado-resultado"
+import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export async function POST(req: NextRequest) {
   const { user, supabase, error } = await requireUser()
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest) {
   const erros = resultado.numeroQuestoes - acertos
   const percentual = parseFloat(((acertos / resultado.numeroQuestoes) * 100).toFixed(2))
 
-  const { error: uError } = await supabase
+  // Service role: o `.eq("user_id")` abaixo é a conferência de dono.
+  const { error: uError } = await supabaseAdmin
     .from("simulados")
     .update({ acertos, erros, percentual })
     .eq("id", simuladoId)

@@ -44,6 +44,7 @@ const GRATIS: Plan = {
     "Diagnóstico das 8 matérias mais pesadas",
     "Plano de estudos básico",
     "10 questões por dia",
+    "1 simulado completo de 80 questões",
   ],
   cta: "Começar grátis",
 };

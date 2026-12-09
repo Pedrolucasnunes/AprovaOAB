@@ -26,6 +26,14 @@ interface ResultadoHeroProps {
     numeroQuestoes: number
     respondidas: number
   } | null
+  /**
+   * Quem está no plano Grátis: o treino sugerido pede 5 questões, e não 20, que
+   * o teto de 10 por dia recusaria. Mesmo com 5, quem já usou parte do dia pode
+   * esbarrar na parede, que a tela de treino explica.
+   */
+  treinoCurto?: boolean
+  /** A oferta do Passe está na tela: o botão "fazer outro simulado" some. */
+  ofertaNaTela?: boolean
 }
 
 /**
@@ -50,6 +58,8 @@ export function ResultadoHero({
   notaDeCorte,
   percentual,
   anterior,
+  treinoCurto = false,
+  ofertaNaTela = false,
 }: ResultadoHeroProps) {
   const passou = contagem.acertos >= notaDeCorte
   const faltam = notaDeCorte - contagem.acertos
@@ -80,7 +90,7 @@ export function ResultadoHero({
           // de uma prova de 5 horas não é sessão de estudo. O número NÃO vai na
           // copy: quando o banco não tem questão inédita suficiente o treino
           // serve menos, e prometer "20 questões" viraria 14 sem aviso.
-          href: `/dashboard/treino?materia=${passo.materia.subjectId}&quantidade=20&origem=simulado_resultado`,
+          href: `/dashboard/treino?materia=${passo.materia.subjectId}&quantidade=${treinoCurto ? 5 : 20}&origem=simulado_resultado`,
         }
       : passo.tipo === "ritmo"
         ? {
@@ -190,12 +200,14 @@ export function ResultadoHero({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button asChild size="lg">
-          <Link href={acao.href}>{acao.texto}</Link>
-        </Button>
-        <p className="text-sm text-muted-foreground">{acao.detalhe}</p>
-      </div>
+      {!(ofertaNaTela && passo.tipo !== "materia") && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button asChild size="lg">
+            <Link href={acao.href}>{acao.texto}</Link>
+          </Button>
+          <p className="text-sm text-muted-foreground">{acao.detalhe}</p>
+        </div>
+      )}
     </section>
   )
 }

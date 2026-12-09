@@ -61,9 +61,11 @@ export async function GET(req: NextRequest) {
       .from("simulados")
       .select("id, created_at, acertos, erros, percentual, numero_questoes, titulo")
       .eq("user_id", userId)
+      // Só finalizado: o em andamento tem nota nula.
+      .not("percentual", "is", null)
       .order("created_at", { ascending: false })
       .limit(1)
-      .single(),
+      .maybeSingle(),
     // Pagina: um usuário ativo pode passar de 1000 simulados finalizados.
     fetchAllRows<{ acertos: number; numero_questoes: number }>(
       () => supabase
@@ -76,7 +78,9 @@ export async function GET(req: NextRequest) {
       .from("simulados")
       .select("created_at, percentual")
       .eq("user_id", userId)
-      .order("created_at", { ascending: true })
+      .not("percentual", "is", null)
+      // Os 20 MAIS RECENTES; o gráfico os inverte para a ordem cronológica.
+      .order("created_at", { ascending: false })
       .limit(20),
     // Horário disponível hoje
     supabase
@@ -204,7 +208,7 @@ export async function GET(req: NextRequest) {
 
   // 2. Último simulado + todos os finalizados (para taxa geral OAB) — vieram
   //    no bloco paralelo lá em cima.
-  if (simError && simError.code !== "PGRST116") {
+  if (simError) {
     logError(simError, { area: "dashboard", userId, phase: "ultimo-simulado" })
   }
 
@@ -404,7 +408,7 @@ export async function GET(req: NextRequest) {
     logError(historicoError, { area: "dashboard", userId, phase: "historico" })
   }
 
-  const evolucao = (historicoSimulados ?? []).map((s) => ({
+  const evolucao = [...(historicoSimulados ?? [])].reverse().map((s) => ({
     date: new Date(s.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
     nota: parseFloat(Number(s.percentual).toFixed(1)),
   }))

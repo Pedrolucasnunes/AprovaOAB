@@ -118,14 +118,20 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (simulado?.percentual !== null && simulado?.percentual !== undefined) {
+    // A gravação abaixo vai pela service role, então o simulado também tem que
+    // ser deste usuário, além do attempt.
+    if (!simulado) {
+      return NextResponse.json({ error: "Simulado não encontrado" }, { status: 404 })
+    }
+
+    if (simulado.percentual !== null) {
       return NextResponse.json(
         { error: "Simulado já finalizado", finalizado: true },
         { status: 409 }
       )
     }
 
-    if (simulado?.started_at) {
+    if (simulado.started_at) {
       const elapsed = Date.now() - new Date(simulado.started_at).getTime()
       if (elapsed > DURACAO_SIMULADO_MS) {
         return NextResponse.json(
@@ -137,7 +143,7 @@ export async function POST(req: NextRequest) {
 
     acertou = respostaFormatada === question.resposta_correta.toUpperCase().trim()
 
-    const { error: rError } = await supabase
+    const { error: rError } = await supabaseAdmin
       .from("simulado_respostas")
       .upsert(
         {

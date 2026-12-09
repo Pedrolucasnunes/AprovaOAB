@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth-server"
+import { supabaseAdmin } from "@/lib/supabase-admin"
 
 const DURACAO_SIMULADO_SEG = 5 * 60 * 60 // 5 horas
 
@@ -35,7 +36,8 @@ export async function GET(
 
   // Primeira vez acessando: seta started_at (race-safe via .is null)
   if (simulado.started_at === null) {
-    const { data: updated } = await supabase
+    // Service role: o `.eq("user_id")` é a conferência de dono.
+    const { data: updated } = await supabaseAdmin
       .from("simulados")
       .update({ started_at: new Date().toISOString() })
       .eq("id", simuladoId)
@@ -95,15 +97,17 @@ export async function DELETE(
     .from("simulado_attempts")
     .select("id")
     .eq("simulado_id", simuladoId)
+    .eq("user_id", user.id)
 
+  // As exclusões vão pela service role: os ids saem só dos attempts deste usuário.
   if (attempts && attempts.length > 0) {
     const attemptIds = attempts.map((a) => a.id)
-    await supabase.from("simulado_respostas").delete().in("attempt_id", attemptIds)
+    await supabaseAdmin.from("simulado_respostas").delete().in("attempt_id", attemptIds)
   }
 
-  await supabase.from("simulado_attempts").delete().eq("simulado_id", simuladoId)
+  await supabaseAdmin.from("simulado_attempts").delete().eq("simulado_id", simuladoId).eq("user_id", user.id)
 
-  const { error: delError } = await supabase
+  const { error: delError } = await supabaseAdmin
     .from("simulados")
     .delete()
     .eq("id", simuladoId)

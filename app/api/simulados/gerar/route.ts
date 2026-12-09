@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth-server"
 import { rateLimit } from "@/lib/rate-limit"
 import { logError, logWarning } from "@/lib/logger"
+import { supabaseAdmin } from "@/lib/supabase-admin"
 
 // Distribuição da 1ª fase da OAB (FGV) — soma 80. Chave = nome da matéria em `subjects.name`.
 // Eleitoral / Previdenciário / Financeiro ficam de fora (não são disciplinas autônomas da 1ª fase).
@@ -155,7 +156,9 @@ export async function POST(req: NextRequest) {
     // As questões dentro de cada bloco já vêm embaralhadas; só os blocos ficam fixos.
     const questaoIds = [...idsSelecionados]
 
-    const { data: simulado, error: sError } = await supabase
+    // As gravações de simulado vão pela service role: o dono é sempre o usuário
+    // autenticado (`userId`), nunca um valor vindo do corpo.
+    const { data: simulado, error: sError } = await supabaseAdmin
       .from("simulados")
       .insert({
         user_id: userId,
@@ -185,13 +188,13 @@ export async function POST(req: NextRequest) {
       ordem: index,
     }))
 
-    const { error: aError } = await supabase
+    const { error: aError } = await supabaseAdmin
       .from("simulado_attempts")
       .insert(attempts)
 
     if (aError) {
       logError(aError, { area: "simulados-gerar", userId, simuladoId: simulado.id, phase: "insert-attempts" })
-      await supabase.from("simulados").delete().eq("id", simulado.id)
+      await supabaseAdmin.from("simulados").delete().eq("id", simulado.id).eq("user_id", userId)
       return NextResponse.json({ error: aError.message }, { status: 500 })
     }
 

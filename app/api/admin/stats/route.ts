@@ -23,6 +23,8 @@ export async function GET() {
   const { data: mediaData } = await supabaseAdmin
     .from("simulados")
     .select("percentual")
+    // Só finalizado: o em andamento tem nota nula e contaria como zero.
+    .not("percentual", "is", null)
 
   const mediaAproveitamento = mediaData && mediaData.length > 0
     ? parseFloat((mediaData.reduce((acc, s) => acc + Number(s.percentual), 0) / mediaData.length).toFixed(1))

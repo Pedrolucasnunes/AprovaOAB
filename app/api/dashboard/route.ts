@@ -79,7 +79,8 @@ export async function GET(req: NextRequest) {
       .select("created_at, percentual")
       .eq("user_id", userId)
       .not("percentual", "is", null)
-      .order("created_at", { ascending: true })
+      // Os 20 MAIS RECENTES; o gráfico os inverte para a ordem cronológica.
+      .order("created_at", { ascending: false })
       .limit(20),
     // Horário disponível hoje
     supabase
@@ -407,7 +408,7 @@ export async function GET(req: NextRequest) {
     logError(historicoError, { area: "dashboard", userId, phase: "historico" })
   }
 
-  const evolucao = (historicoSimulados ?? []).map((s) => ({
+  const evolucao = [...(historicoSimulados ?? [])].reverse().map((s) => ({
     date: new Date(s.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
     nota: parseFloat(Number(s.percentual).toFixed(1)),
   }))

@@ -3,10 +3,11 @@ import { requireUser } from "@/lib/auth-server"
 import { logError } from "@/lib/logger"
 import { carregarResultadoSimulado } from "@/lib/services/simulado-resultado"
 import { contarEstados } from "@/lib/simulado-resultado"
+import { EVENTOS, track } from "@/lib/events"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export async function POST(req: NextRequest) {
-  const { user, supabase, error } = await requireUser()
+  const { user, supabase, plano, error } = await requireUser()
   if (error) return error
 
   const userId = user.id
@@ -61,5 +62,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: uError.message }, { status: 500 })
   }
 
-  return NextResponse.json({ ...resultado, percentual }, { status: 200 })
+  // `plano` segue o resultado para a tela decidir se mostra a oferta do Passe.
+  if (plano === "free") {
+    void track(userId, EVENTOS.SIMULADO_GRATIS_FINALIZADO, { acertos, percentual })
+  }
+
+  return NextResponse.json({ ...resultado, percentual, plano }, { status: 200 })
 }

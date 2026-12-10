@@ -33,3 +33,21 @@ export async function ehSimuladoGratis(
   const marca = await lerMarcaDoGratis(userId)
   return !marca.erro && marca.id === simuladoId
 }
+
+/**
+ * A pessoa já fez (ou começou) algum simulado? A marca cobre o grátis que foi
+ * excluído; a contagem cobre quem fez simulados sendo Pro, que não tem marca.
+ * Na dúvida (erro de leitura) responde que sim: melhor esconder o convite do
+ * "primeiro simulado" do que mostrá-lo a quem já fez.
+ */
+export async function jaFezSimulado(userId: string): Promise<boolean> {
+  const [marca, simulados] = await Promise.all([
+    lerMarcaDoGratis(userId),
+    supabaseAdmin
+      .from("simulados")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
+  ])
+  if (marca.erro || simulados.error) return true
+  return marca.id !== null || (simulados.count ?? 0) > 0
+}

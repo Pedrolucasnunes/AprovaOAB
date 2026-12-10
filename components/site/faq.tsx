@@ -27,8 +27,8 @@ function perguntas(passeAVenda: boolean) {
       // apresentá-lo como preço anterior é âncora inventada. Preço vem de
       // lib/planos.ts — era o mesmo número escrito à mão em quatro arquivos.
       answer: passeAVenda
-        ? `O plano Grátis é R$ 0 pra sempre: diagnóstico completo, plano de estudos básico, um simulado completo e 10 questões por dia. Para ter tudo liberado, o ${PASSE_NOME} custa ${PRECO_PASSE}, num pagamento só, e vale até ${PASSE_ACESSO_ATE_TEXTO}.`
-        : `O plano Grátis é R$ 0 pra sempre: diagnóstico completo, plano de estudos básico, um simulado completo e 10 questões por dia. Quando quiser treinar sem limite, o Pro custa ${PRECO_PRO}/mês. Você troca de plano ou cancela a qualquer momento.`,
+        ? `O plano Grátis é R$ 0 pra sempre: diagnóstico completo, plano de estudos, um simulado completo e 10 questões por dia. Para ter tudo liberado, o ${PASSE_NOME} custa ${PRECO_PASSE}, num pagamento só, e vale até ${PASSE_ACESSO_ATE_TEXTO}.`
+        : `O plano Grátis é R$ 0 pra sempre: diagnóstico completo, plano de estudos, um simulado completo e 10 questões por dia. Quando quiser treinar sem limite, o Pro custa ${PRECO_PRO}/mês. Você troca de plano ou cancela a qualquer momento.`,
     },
     ...ITEMS_FIXOS,
     passeAVenda

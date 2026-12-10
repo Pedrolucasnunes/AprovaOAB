@@ -167,8 +167,6 @@ export default function TrialPage() {
           {[
             "Questões ilimitadas no treino estratégico (sem limite diário)",
             "Simulados completos da OAB (80 questões, 5 horas)",
-            "Plano de estudos dinâmico baseado no seu desempenho",
-            "Histórico completo e análise por matéria",
           ].map((item) => (
             <div key={item} className="flex items-start gap-3">
               <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />

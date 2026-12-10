@@ -5,6 +5,7 @@ import { stripe, PRODUTO_PASSE } from "@/lib/stripe"
 import { requireUser } from "@/lib/auth-server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { passeAtivo } from "@/lib/planos"
+import { jaFezSimulado } from "@/lib/services/simulado-gratis"
 
 /**
  * O que a tela /assinar/sucesso mostra. O nome é o estado, não o evento:
@@ -86,7 +87,11 @@ export async function GET(req: NextRequest) {
     // instante, então olhar o plano confirmaria cedo demais.
     if (produto === "passe") {
       if (!passeAtivo(userData.acesso_ate)) return responder("aguardando_webhook")
-      return responder("confirmado", { acessoAte: userData.acesso_ate, onboardingPendente })
+      return responder("confirmado", {
+        acessoAte: userData.acesso_ate,
+        onboardingPendente,
+        jaFezSimulado: await jaFezSimulado(user.id),
+      })
     }
 
     const plano = userData.plano ?? "free"
@@ -97,6 +102,7 @@ export async function GET(req: NextRequest) {
       testeAte:
         userData.subscription_status === "trialing" ? (userData.trial_ends_at ?? null) : null,
       onboardingPendente,
+      jaFezSimulado: await jaFezSimulado(user.id),
     })
   } catch (err) {
     Sentry.captureException(err, { tags: { area: "stripe-session-status" } })

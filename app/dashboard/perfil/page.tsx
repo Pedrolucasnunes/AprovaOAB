@@ -549,15 +549,15 @@ export default function PerfilPage() {
                   </div>
                 )
               })()}
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {planoDeAcesso(plano, acessoAte) === "free"
-                  ? [["10/dia", "Questões"], ["—", "Simulados"], ["Básico", "Plano de estudos"]].map(([v, l]) => (
+                  ? [["10/dia", "Questões"], ["1", "Simulado"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-muted-foreground">{v}</p>
                         <p className="text-xs text-muted-foreground">{l}</p>
                       </div>
                     ))
-                  : [["Ilimitado", "Questões"], ["Ilimitado", "Simulados"], ["Dinâmico", "Plano de estudos"]].map(([v, l]) => (
+                  : [["Ilimitado", "Questões"], ["Ilimitado", "Simulados"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-primary">{v}</p>
                         <p className="text-xs text-muted-foreground">{l}</p>

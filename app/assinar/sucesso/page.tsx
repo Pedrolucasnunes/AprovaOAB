@@ -17,7 +17,7 @@ import {
   XCircle,
 } from "lucide-react"
 import { TZ_BRASIL } from "@/lib/datas"
-import { PASSE_NOME, dataPorExtenso } from "@/lib/planos"
+import { PASSE_NOME, RECURSOS_PRO, dataPorExtenso } from "@/lib/planos"
 
 type Status =
   | "verifying"
@@ -40,19 +40,6 @@ const MAX_ATTEMPTS = 10 // ~15s
 // espera antes de admitir que não sabe.
 const PIX_INTERVAL_MS = 3000
 const PIX_MAX_ATTEMPTS = 60 // ~3 min
-
-const FEATURES_POR_PLANO: Record<Plano, string[]> = {
-  pro: [
-    "Questões ilimitadas",
-    "Simulados completos da OAB (80 questões)",
-    "Calendário inteligente de estudos",
-  ],
-  aprovacao: [
-    "Tudo do plano Pro",
-    "Análise avançada de desempenho",
-    "Suporte prioritário",
-  ],
-}
 
 const NOME_PLANO: Record<Plano, string> = {
   pro: "Pro",
@@ -106,6 +93,8 @@ function SuccessContent() {
   // Quem comprou o Passe ou assinou o Pro logo depois de criar a conta pulou o
   // onboarding; ele abre no painel, depois da compra.
   const [onboardingPendente, setOnboardingPendente] = useState(false)
+  // O botão só fala em "primeiro" simulado para quem ainda não fez nenhum.
+  const [primeiroSimulado, setPrimeiroSimulado] = useState(false)
   const attemptsRef = useRef(0)
   const pixAttemptsRef = useRef(0)
 
@@ -153,6 +142,7 @@ function SuccessContent() {
         if (data.estado === "confirmado" && data.produto === "passe") {
           setAcessoAte(typeof data.acessoAte === "string" ? data.acessoAte : null)
           setOnboardingPendente(data.onboardingPendente === true)
+          setPrimeiroSimulado(data.jaFezSimulado === false)
           setStatus("confirmed")
           return
         }
@@ -161,6 +151,7 @@ function SuccessContent() {
           setPlano(data.plano)
           setTesteAte(typeof data.testeAte === "string" ? data.testeAte : null)
           setOnboardingPendente(data.onboardingPendente === true)
+          setPrimeiroSimulado(data.jaFezSimulado === false)
           setStatus("confirmed")
           return
         }
@@ -241,7 +232,7 @@ function SuccessContent() {
           </CardHeader>
           <CardContent className="space-y-5">
             <ul className="space-y-2.5">
-              {FEATURES_POR_PLANO.pro.map((feature) => (
+              {RECURSOS_PRO.map((feature) => (
                 <li key={feature} className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15">
                     <Check className="h-3 w-3 text-primary" />
@@ -262,7 +253,9 @@ function SuccessContent() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/simulados">Fazer meu primeiro simulado</Link>
+                <Link href="/dashboard/simulados">
+                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
+                </Link>
               </Button>
             </div>
           </CardContent>
@@ -286,7 +279,7 @@ function SuccessContent() {
           </CardHeader>
           <CardContent className="space-y-5">
             <ul className="space-y-2.5">
-              {FEATURES_POR_PLANO[plano].map((feature) => (
+              {RECURSOS_PRO.map((feature) => (
                 <li key={feature} className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15">
                     <Check className="h-3 w-3 text-primary" />
@@ -309,7 +302,9 @@ function SuccessContent() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/simulados">Fazer meu primeiro simulado</Link>
+                <Link href="/dashboard/simulados">
+                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
+                </Link>
               </Button>
             </div>
           </CardContent>

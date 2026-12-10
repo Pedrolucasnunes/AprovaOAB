@@ -42,7 +42,7 @@ const GRATIS: Plan = {
     // são 8 matérias, não todas as da 1ª fase. Mesma frase que o dashboard e
     // o onboarding já usam.
     "Diagnóstico das 8 matérias mais pesadas",
-    "Plano de estudos que se ajusta aos seus erros",
+    "Plano de estudos montado a partir dos seus erros",
     "10 questões por dia",
     "1 simulado completo de 80 questões",
   ],

@@ -1,14 +1,16 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, QrCode, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowRight, Loader2, QrCode, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { CartaoPreco } from "@/components/passe/cartao-preco"
+import { LinhaDoTempo } from "@/components/passe/linha-do-tempo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getClientUser } from "@/lib/auth-client"
 import { parseDbDate } from "@/lib/datas"
 import { consentimentoAtual, medirInicioDoCheckoutDoPasse } from "@/lib/medicao"
@@ -48,6 +50,10 @@ type Situacao =
   | { tipo: "pro"; trialDisponivel: boolean }
   | { tipo: "tem_passe"; ate: string }
   | { tipo: "ja_assina"; emTeste: boolean }
+
+// A mesma lista da vitrine, com o fecho dela: sem ele, dois itens fariam o pago
+// parecer menor que o grátis.
+const ITENS = [...RECURSOS_PRO, "Tudo o que você já tem no Grátis"]
 
 export default function AssinarPage() {
   const router = useRouter()
@@ -131,10 +137,13 @@ export default function AssinarPage() {
     }
   }
 
+  // O esqueleto tem o tamanho do que vem depois, para a tela não pular.
   if (situacao.tipo === "carregando") {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="mx-auto max-w-xl space-y-6" aria-busy="true" aria-label="Carregando">
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-16 w-3/4" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
       </div>
     )
   }
@@ -199,20 +208,17 @@ export default function AssinarPage() {
 
   if (situacao.tipo === "pro") {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="mx-auto max-w-xl space-y-6">
         {voltar}
 
         <div>
-          <h1 className="text-3xl font-extrabold text-foreground">Assinar o Pro</h1>
+          <h1 className="font-display text-4xl text-foreground">Assinar o Pro</h1>
           <p className="mt-2 text-muted-foreground">
             Para saber se você passaria hoje, e fechar o que falta até a prova.
           </p>
         </div>
 
-        <CartaoPro />
-        <AvisoPixAutomatico />
-
-        <div className="flex flex-col gap-3">
+        <CartaoPreco preco={PRECO_PRO} periodo="por mês" nota="Sem fidelidade" itens={ITENS}>
           <Button size="lg" onClick={() => abrirPagamento("pro")} disabled={abrindo !== null} className="w-full gap-2">
             {abrindo === "pro" ? (
               <>
@@ -225,97 +231,61 @@ export default function AssinarPage() {
             )}
           </Button>
           {situacao.trialDisponivel && linkDoTeste}
-        </div>
+        </CartaoPreco>
+
+        <AvisoPixAutomatico />
       </div>
     )
   }
 
   // Passe à venda: é a única oferta da página.
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-xl space-y-6">
       {voltar}
 
       <div>
-        <h1 className="text-3xl font-extrabold text-foreground">{PASSE_NOME}</h1>
+        <h1 className="font-display text-4xl text-foreground">{PASSE_NOME}</h1>
         <p className="mt-2 text-muted-foreground">
           Acesso completo até {PASSE_ACESSO_ATE_TEXTO}, com um pagamento só.
         </p>
       </div>
 
-      <Card className="border-primary bg-primary/5">
-        <CardHeader>
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-foreground">{PRECO_PASSE}</span>
-            <span className="text-muted-foreground">pagamento único</span>
-            <Badge variant="outline" className="ml-auto">
-              À venda até {PASSE_VENDA_ATE_TEXTO}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {RECURSOS_PRO.map((item) => (
-            <ItemDaLista key={item}>{item}</ItemDaLista>
-          ))}
-          <ItemDaLista>
-            Sem assinatura: depois de {PASSE_ACESSO_ATE_TEXTO}, a conta volta ao grátis, sem cobrança
-          </ItemDaLista>
+      <CartaoPreco
+        preco={PRECO_PASSE}
+        periodo="pagamento único"
+        nota={`À venda até ${PASSE_VENDA_ATE_TEXTO}`}
+        itens={ITENS}
+      >
+        <Button size="lg" onClick={() => abrirPagamento("passe")} disabled={abrindo !== null} className="w-full gap-2">
+          {abrindo === "passe" ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Abrindo o pagamento...
+            </>
+          ) : (
+            <>
+              Comprar o Passe com Pix ou cartão <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          Sem assinatura: depois de {PASSE_ACESSO_ATE_TEXTO}, a conta volta ao grátis, sem cobrança.
+        </p>
+        {situacao.de === "em_teste" && (
+          <p className="rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
+            Você está no teste grátis do Pro. Ele é encerrado na hora em que o pagamento do Passe
+            for confirmado, e nada do Pro é cobrado.
+          </p>
+        )}
+        {situacao.de === "assinatura_acabando" && (
+          <p className="rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
+            Sua assinatura do Pro já está cancelada e acaba no fim do período pago, sem nova
+            cobrança. Daí em diante, o acesso segue pelo Passe.
+          </p>
+        )}
+      </CartaoPreco>
 
-          <div className="space-y-3 pt-3">
-            <Button size="lg" onClick={() => abrirPagamento("passe")} disabled={abrindo !== null} className="w-full gap-2">
-              {abrindo === "passe" ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Abrindo o pagamento...
-                </>
-              ) : (
-                <>
-                  Comprar o Passe com Pix ou cartão <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-            {situacao.de === "em_teste" && (
-              <p className="text-sm text-muted-foreground">
-                Você está no teste grátis do Pro. Ele é encerrado na hora em que o pagamento do Passe
-                for confirmado, e nada do Pro é cobrado.
-              </p>
-            )}
-            {situacao.de === "assinatura_acabando" && (
-              <p className="text-sm text-muted-foreground">
-                Sua assinatura do Pro já está cancelada e acaba no fim do período pago, sem nova
-                cobrança. Daí em diante, o acesso segue pelo Passe.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <LinhaDoTempo />
     </div>
-  )
-}
-
-function ItemDaLista({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3">
-      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-      <p className="text-sm text-foreground">{children}</p>
-    </div>
-  )
-}
-
-function CartaoPro() {
-  return (
-    <Card className="border-primary/30">
-      <CardHeader>
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-4xl font-extrabold text-foreground">{PRECO_PRO}</span>
-          <span className="text-muted-foreground">por mês</span>
-          <Badge variant="outline" className="ml-auto">Sem fidelidade</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {RECURSOS_PRO.map((item) => (
-          <ItemDaLista key={item}>{item}</ItemDaLista>
-        ))}
-      </CardContent>
-    </Card>
   )
 }
 

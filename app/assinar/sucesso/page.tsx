@@ -3,10 +3,9 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { EtapasDoPix, TelaDeSituacao } from "@/components/passe/tela-de-situacao"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import {
-  Sparkles,
   Loader2,
   Clock,
   AlertTriangle,
@@ -48,36 +47,17 @@ const NOME_PLANO: Record<Plano, string> = {
 
 export default function AssinaturaSuccessPage() {
   return (
-    <Suspense fallback={<VerifyingCard />}>
+    <Suspense fallback={<TelaDeSituacao {...VERIFICANDO} />}>
       <SuccessContent />
     </Suspense>
   )
 }
 
-function VerifyingCard() {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <CartaoVerificando />
-    </div>
-  )
-}
-
-function CartaoVerificando() {
-  return (
-    <Card className="w-full max-w-md border-border text-center">
-      <CardHeader className="space-y-4">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-        <CardTitle className="text-xl font-bold text-foreground">
-          Confirmando seu acesso...
-        </CardTitle>
-        <CardDescription className="text-muted-foreground">
-          Isso costuma levar alguns segundos. Não feche esta página.
-        </CardDescription>
-      </CardHeader>
-    </Card>
-  )
+const VERIFICANDO = {
+  icone: Loader2,
+  girando: true,
+  titulo: "Confirmando seu acesso...",
+  texto: "Isso costuma levar alguns segundos. Não feche esta página.",
 }
 
 function SuccessContent() {
@@ -95,6 +75,9 @@ function SuccessContent() {
   const [onboardingPendente, setOnboardingPendente] = useState(false)
   // O botão só fala em "primeiro" simulado para quem ainda não fez nenhum.
   const [primeiroSimulado, setPrimeiroSimulado] = useState(false)
+  // A Stripe aceitou e falta o webhook liberar: é a única etapa intermediária
+  // que o polling conhece. Vale para cartão também; hoje só a tela do Pix lê.
+  const [pagamentoAceito, setPagamentoAceito] = useState(false)
   const attemptsRef = useRef(0)
   const pixAttemptsRef = useRef(0)
 
@@ -175,6 +158,7 @@ function SuccessContent() {
         }
 
         // `aguardando_webhook`: a Stripe aceitou e o banco ainda não sabe.
+        if (data.estado === "aguardando_webhook") setPagamentoAceito(true)
         attemptsRef.current += 1
         if (attemptsRef.current >= MAX_ATTEMPTS) {
           setStatus("timeout")
@@ -211,225 +195,170 @@ function SuccessContent() {
   // "o Pro" ou "o Passe 48º", nos textos de espera.
   const oQueLibera = produto === "passe" ? `o ${PASSE_NOME}` : "o Pro"
 
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      {status === "verifying" && <CartaoVerificando />}
+  const painel = onboardingPendente ? "/dashboard?onboarding=true" : "/dashboard"
+  const simulado = primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"
 
-      {status === "confirmed" && produto === "passe" && (
-        <Card className="w-full max-w-lg border-primary/30 bg-primary/5">
-          <CardHeader className="space-y-4 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15">
-              <Sparkles className="h-8 w-8 text-primary" />
-            </div>
-            <CardTitle className="text-2xl font-bold text-foreground">
-              Seu {PASSE_NOME} está liberado!
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {fimDoPasse
-                ? `Acesso a tudo até ${fimDoPasse}. Aqui está o que você desbloqueou:`
-                : "Seu acesso completo está ativo. Aqui está o que você desbloqueou:"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <ul className="space-y-2.5">
-              {RECURSOS_PRO.map((feature) => (
-                <li key={feature} className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15">
-                    <Check className="h-3 w-3 text-primary" />
-                  </div>
-                  <span className="text-sm text-foreground">{feature}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
-              O Passe é pagamento único e não renova sozinho.
-              {fimDoPasse ? ` Depois de ${fimDoPasse}, sua conta volta ao plano grátis, sem cobrança.` : ""}
-            </p>
-            <div className="flex flex-col gap-2 pt-2">
-              <Button asChild className="w-full gap-2">
-                <Link href={onboardingPendente ? "/dashboard?onboarding=true" : "/dashboard"}>
-                  Ir pro meu painel
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/simulados">
-                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
-                </Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+  if (status === "confirmed" && (produto === "passe" || plano)) {
+    const titulo =
+      produto === "passe"
+        ? `Seu ${PASSE_NOME} está liberado!`
+        : fimDoTeste
+          ? `Seu teste do ${NOME_PLANO[plano!]} começou!`
+          : `Bem-vindo ao plano ${NOME_PLANO[plano!]}!`
+    const texto =
+      produto === "passe"
+        ? fimDoPasse
+          ? `Acesso a tudo até ${fimDoPasse}.`
+          : "Seu acesso completo está ativo."
+        : fimDoTeste
+          ? `Acesso completo até ${fimDoTeste}.`
+          : "Seu acesso completo está ativo."
+    const nota =
+      produto === "passe"
+        ? `O Passe é pagamento único e não renova sozinho.${
+            fimDoPasse ? ` Depois de ${fimDoPasse}, sua conta volta ao plano grátis, sem cobrança.` : ""
+          }`
+        : fimDoTeste
+          ? `Para continuar no Pro depois do teste, escolha Pix ou cartão no seu perfil até ${fimDoTeste}. Se não escolher, sua conta volta ao plano grátis sozinha, sem cobrança.`
+          : null
 
-      {status === "confirmed" && produto === "pro" && plano && (
-        <Card className="w-full max-w-lg border-primary/30 bg-primary/5">
-          <CardHeader className="space-y-4 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15">
-              <Sparkles className="h-8 w-8 text-primary" />
-            </div>
-            <CardTitle className="text-2xl font-bold text-foreground">
-              {fimDoTeste ? `Seu teste do ${NOME_PLANO[plano]} começou!` : `Bem-vindo ao plano ${NOME_PLANO[plano]}!`}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {fimDoTeste
-                ? `Acesso completo até ${fimDoTeste}. Aqui está o que você desbloqueou:`
-                : "Seu acesso completo está ativo. Aqui está o que você desbloqueou:"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <ul className="space-y-2.5">
-              {RECURSOS_PRO.map((feature) => (
-                <li key={feature} className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15">
-                    <Check className="h-3 w-3 text-primary" />
-                  </div>
-                  <span className="text-sm text-foreground">{feature}</span>
-                </li>
-              ))}
-            </ul>
-            {fimDoTeste && (
-              <p className="rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
-                Para continuar no Pro depois do teste, escolha Pix ou cartão no seu perfil até {fimDoTeste}.
-                Se não escolher, sua conta volta ao plano grátis sozinha, sem cobrança.
-              </p>
-            )}
-            <div className="flex flex-col gap-2 pt-2">
-              <Button asChild className="w-full gap-2">
-                <Link href={onboardingPendente ? "/dashboard?onboarding=true" : "/dashboard"}>
-                  Ir pro meu painel
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/simulados">
-                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
-                </Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+    // O próximo passo é o simulado. Quem ainda não fez o onboarding vai antes
+    // ao painel, que é onde ele abre.
+    const botaoSimulado = (principal: boolean) => (
+      <Button asChild key="simulado" size="lg" variant={principal ? "default" : "outline"} className="w-full gap-2">
+        <Link href="/dashboard/simulados">
+          {simulado}
+          {principal && <ArrowRight className="h-4 w-4" />}
+        </Link>
+      </Button>
+    )
+    const botaoPainel = (principal: boolean) => (
+      <Button asChild key="painel" size="lg" variant={principal ? "default" : "outline"} className="w-full gap-2">
+        <Link href={painel}>
+          Ir pro meu painel
+          {principal && <ArrowRight className="h-4 w-4" />}
+        </Link>
+      </Button>
+    )
 
-      {status === "pix_pendente" && (
-        <Card className="w-full max-w-md border-border text-center">
-          <CardHeader className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-              <QrCode className="h-8 w-8 text-primary" />
-            </div>
-            <CardTitle className="text-xl font-bold text-foreground">
-              Esperando a confirmação do Pix
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              Assim que o banco confirmar, {oQueLibera} é liberado aqui mesmo. Se preferir, pode
-              fechar esta página: você recebe um e-mail quando o acesso for liberado.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label="Verificando" />
-          </CardContent>
-        </Card>
-      )}
+    return (
+      <TelaDeSituacao icone={Check} titulo={titulo} texto={texto} comemora>
+        <div className="flex flex-col gap-2">
+          {onboardingPendente
+            ? [botaoPainel(true), botaoSimulado(false)]
+            : [botaoSimulado(true), botaoPainel(false)]}
+        </div>
+        <ul className="space-y-3 border-t border-border pt-5 text-left">
+          {RECURSOS_PRO.map((recurso) => (
+            <li key={recurso} className="flex items-start gap-3">
+              <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="text-sm leading-snug text-foreground">{recurso}</span>
+            </li>
+          ))}
+        </ul>
+        {nota && <p className="text-left text-sm text-muted-foreground">{nota}</p>}
+      </TelaDeSituacao>
+    )
+  }
 
-      {status === "pix_demorou" && (
-        <Card className="w-full max-w-md border-amber-500/30 bg-amber-500/5 text-center">
-          <CardHeader className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/15">
-              <Clock className="h-8 w-8 text-amber-500" />
-            </div>
-            <CardTitle className="text-xl font-bold text-foreground">
-              Ainda não recebemos o Pix
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              Se você já pagou, {oQueLibera} é liberado em instantes e você recebe um e-mail. Se
-              ainda não pagou, o código continua valendo por algumas horas no app do banco. Se ele
-              expirar, é só gerar outro.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button onClick={() => window.location.reload()} className="w-full gap-2">
-              <RefreshCw className="h-4 w-4" />
-              Verificar de novo
-            </Button>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard">Ir pro painel</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+  if (status === "pix_pendente") {
+    return (
+      <TelaDeSituacao
+        icone={QrCode}
+        titulo={pagamentoAceito ? "Pix confirmado" : "Esperando a confirmação do Pix"}
+        texto={
+          pagamentoAceito
+            ? `Estamos liberando ${oQueLibera}. Leva alguns instantes.`
+            : `Assim que o banco confirmar, ${oQueLibera} é liberado aqui mesmo. Se preferir, pode fechar esta página: você recebe um e-mail quando o acesso for liberado.`
+        }
+      >
+        <EtapasDoPix pago={pagamentoAceito} />
+      </TelaDeSituacao>
+    )
+  }
 
-      {status === "timeout" && (
-        <Card className="w-full max-w-md border-amber-500/30 bg-amber-500/5 text-center">
-          <CardHeader className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/15">
-              <Clock className="h-8 w-8 text-amber-500" />
-            </div>
-            <CardTitle className="text-xl font-bold text-foreground">
-              Estamos liberando seu acesso
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {produto === "passe"
-                ? `A Stripe já aceitou seu pagamento. Em alguns minutos ${oQueLibera} aparece no seu painel.`
-                : "A Stripe já aceitou sua assinatura. Em alguns minutos o Pro aparece no seu painel."}{" "}
-              Recarregue esta página ou vá pro painel.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button onClick={() => window.location.reload()} className="w-full gap-2">
-              <RefreshCw className="h-4 w-4" />
-              Atualizar página
-            </Button>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard">Ir pro painel</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+  if (status === "pix_demorou") {
+    return (
+      <TelaDeSituacao
+        icone={Clock}
+        tom="aviso"
+        titulo="Ainda não recebemos o Pix"
+        texto={`Se você já pagou, ${oQueLibera} é liberado em instantes e você recebe um e-mail. Se ainda não pagou, o código continua valendo por algumas horas no app do banco. Se ele expirar, é só gerar outro.`}
+      >
+        <div className="flex flex-col gap-2">
+          <Button onClick={() => window.location.reload()} className="w-full gap-2">
+            <RefreshCw className="h-4 w-4" />
+            Verificar de novo
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/dashboard">Ir pro painel</Link>
+          </Button>
+        </div>
+      </TelaDeSituacao>
+    )
+  }
 
-      {status === "nao_concluido" && (
-        <Card className="w-full max-w-md border-border text-center">
-          <CardHeader className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-              <XCircle className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <CardTitle className="text-xl font-bold text-foreground">
-              {produto === "passe" ? "A compra não foi concluída" : "A assinatura não foi concluída"}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              Nada foi cobrado. Se quiser, é só tentar de novo.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button asChild className="w-full">
-              <Link href="/dashboard/assinar">Tentar de novo</Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard">Ir pro painel</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+  if (status === "timeout") {
+    return (
+      <TelaDeSituacao
+        icone={Clock}
+        tom="aviso"
+        titulo="Estamos liberando seu acesso"
+        texto={`${
+          produto === "passe"
+            ? `A Stripe já aceitou seu pagamento. Em alguns minutos ${oQueLibera} aparece no seu painel.`
+            : "A Stripe já aceitou sua assinatura. Em alguns minutos o Pro aparece no seu painel."
+        } Recarregue esta página ou vá pro painel.`}
+      >
+        <div className="flex flex-col gap-2">
+          <Button onClick={() => window.location.reload()} className="w-full gap-2">
+            <RefreshCw className="h-4 w-4" />
+            Atualizar página
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/dashboard">Ir pro painel</Link>
+          </Button>
+        </div>
+      </TelaDeSituacao>
+    )
+  }
 
-      {status === "error" && (
-        <Card className="w-full max-w-md border-destructive/30 bg-destructive/5 text-center">
-          <CardHeader className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/15">
-              <AlertTriangle className="h-8 w-8 text-destructive" />
-            </div>
-            <CardTitle className="text-xl font-bold text-foreground">
-              Não conseguimos confirmar
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              Houve um problema ao confirmar sua sessão. Se você concluiu o pagamento, seu plano pode estar ativo. Vá pro dashboard ou entre em contato com o suporte.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button asChild className="w-full">
-              <Link href="/dashboard">Ir pro dashboard</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  )
+  if (status === "nao_concluido") {
+    return (
+      <TelaDeSituacao
+        icone={XCircle}
+        tom="neutro"
+        titulo={produto === "passe" ? "A compra não foi concluída" : "A assinatura não foi concluída"}
+        texto="Nada foi cobrado. Se quiser, é só tentar de novo."
+      >
+        <div className="flex flex-col gap-2">
+          <Button asChild className="w-full">
+            <Link href="/dashboard/assinar">Tentar de novo</Link>
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/dashboard">Ir pro painel</Link>
+          </Button>
+        </div>
+      </TelaDeSituacao>
+    )
+  }
+
+  if (status === "error") {
+    return (
+      <TelaDeSituacao
+        icone={AlertTriangle}
+        tom="erro"
+        titulo="Não conseguimos confirmar"
+        texto="Houve um problema ao confirmar sua sessão. Se você concluiu o pagamento, seu plano pode estar ativo. Vá pro painel ou entre em contato com o suporte."
+      >
+        <Button asChild className="w-full">
+          <Link href="/dashboard">Ir pro painel</Link>
+        </Button>
+      </TelaDeSituacao>
+    )
+  }
+
+  // O mesmo componente dos outros estados, para o React manter o elemento e o
+  // leitor de tela anunciar a mudança de texto.
+  return <TelaDeSituacao {...VERIFICANDO} />
 }

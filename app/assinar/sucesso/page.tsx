@@ -47,21 +47,17 @@ const NOME_PLANO: Record<Plano, string> = {
 
 export default function AssinaturaSuccessPage() {
   return (
-    <Suspense fallback={<Verificando />}>
+    <Suspense fallback={<TelaDeSituacao {...VERIFICANDO} />}>
       <SuccessContent />
     </Suspense>
   )
 }
 
-function Verificando() {
-  return (
-    <TelaDeSituacao
-      icone={Loader2}
-      girando
-      titulo="Confirmando seu acesso..."
-      texto="Isso costuma levar alguns segundos. Não feche esta página."
-    />
-  )
+const VERIFICANDO = {
+  icone: Loader2,
+  girando: true,
+  titulo: "Confirmando seu acesso...",
+  texto: "Isso costuma levar alguns segundos. Não feche esta página.",
 }
 
 function SuccessContent() {
@@ -79,9 +75,9 @@ function SuccessContent() {
   const [onboardingPendente, setOnboardingPendente] = useState(false)
   // O botão só fala em "primeiro" simulado para quem ainda não fez nenhum.
   const [primeiroSimulado, setPrimeiroSimulado] = useState(false)
-  // O Pix já saiu do banco e falta o webhook liberar: é a única etapa
-  // intermediária que o polling conhece.
-  const [pixPago, setPixPago] = useState(false)
+  // A Stripe aceitou e falta o webhook liberar: é a única etapa intermediária
+  // que o polling conhece. Vale para cartão também; hoje só a tela do Pix lê.
+  const [pagamentoAceito, setPagamentoAceito] = useState(false)
   const attemptsRef = useRef(0)
   const pixAttemptsRef = useRef(0)
 
@@ -162,7 +158,7 @@ function SuccessContent() {
         }
 
         // `aguardando_webhook`: a Stripe aceitou e o banco ainda não sabe.
-        if (data.estado === "aguardando_webhook") setPixPago(true)
+        if (data.estado === "aguardando_webhook") setPagamentoAceito(true)
         attemptsRef.current += 1
         if (attemptsRef.current >= MAX_ATTEMPTS) {
           setStatus("timeout")
@@ -269,14 +265,14 @@ function SuccessContent() {
     return (
       <TelaDeSituacao
         icone={QrCode}
-        titulo={pixPago ? "Pix confirmado" : "Esperando a confirmação do Pix"}
+        titulo={pagamentoAceito ? "Pix confirmado" : "Esperando a confirmação do Pix"}
         texto={
-          pixPago
+          pagamentoAceito
             ? `Estamos liberando ${oQueLibera}. Leva alguns instantes.`
             : `Assim que o banco confirmar, ${oQueLibera} é liberado aqui mesmo. Se preferir, pode fechar esta página: você recebe um e-mail quando o acesso for liberado.`
         }
       >
-        <EtapasDoPix pago={pixPago} />
+        <EtapasDoPix pago={pagamentoAceito} />
       </TelaDeSituacao>
     )
   }
@@ -362,5 +358,7 @@ function SuccessContent() {
     )
   }
 
-  return <Verificando />
+  // O mesmo componente dos outros estados, para o React manter o elemento e o
+  // leitor de tela anunciar a mudança de texto.
+  return <TelaDeSituacao {...VERIFICANDO} />
 }

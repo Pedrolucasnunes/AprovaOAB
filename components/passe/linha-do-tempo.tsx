@@ -20,7 +20,7 @@ export function LinhaDoTempo({ agora = new Date() }: { agora?: Date }) {
   const falta = dias === 0 ? "é hoje" : dias === 1 ? "é amanhã" : `daqui a ${dias} dias`
 
   const marcos = [
-    { quando: "Hoje", oQue: "Seu acesso começa", destaque: false },
+    { quando: "Hoje", oQue: "Seu Passe começa", destaque: false },
     { quando: diaDaProva, oQue: `Prova da 1ª fase, ${falta}`, destaque: true },
     { quando: dataPorExtenso(PASSE_ACESSO_ATE, false), oQue: "Fim do acesso", destaque: false },
   ]

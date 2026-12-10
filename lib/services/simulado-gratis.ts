@@ -1,6 +1,7 @@
-// A marca do simulado grátis (`users.simulado_gratis_id`), lida só no servidor e
-// só para quem está no plano Grátis. Fica FORA de `requireUser()` de propósito:
-// aquele guard roda em toda rota autenticada, e quem paga nunca precisa da marca.
+// A marca do simulado grátis (`users.simulado_gratis_id`), lida no servidor só
+// onde ela muda alguma coisa: nos gates do plano Grátis e na tela de sucesso da
+// compra. Fica FORA de `requireUser()` de propósito: aquele guard roda em toda
+// rota autenticada.
 import { logError } from "@/lib/logger"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
@@ -48,6 +49,9 @@ export async function jaFezSimulado(userId: string): Promise<boolean> {
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId),
   ])
+  if (simulados.error) {
+    logError(simulados.error, { area: "simulado-gratis", userId, phase: "contar-simulados" })
+  }
   if (marca.erro || simulados.error) return true
   return marca.id !== null || (simulados.count ?? 0) > 0
 }

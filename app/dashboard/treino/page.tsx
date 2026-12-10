@@ -691,12 +691,12 @@ function TreinoPageInner() {
 
             <div className="rounded-xl border border-dashed border-border bg-muted/30 p-5 text-center">
               <p className="text-sm font-semibold text-foreground">
-                Plano completo de 4 semanas?
+                Quer treinar sem limite?
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {passeAVenda()
-                  ? `Ajuste automático e revisão dinâmica vêm com o ${PASSE_NOME}.`
-                  : "Ajuste automático e revisão dinâmica vêm com o Pro."}
+                  ? `Com o ${PASSE_NOME}, não há limite de questões por dia.`
+                  : "Com o Pro, não há limite de questões por dia."}
               </p>
               <Link
                 href="/dashboard/assinar"

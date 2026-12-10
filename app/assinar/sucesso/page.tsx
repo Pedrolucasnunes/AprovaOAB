@@ -93,7 +93,7 @@ function SuccessContent() {
   // Quem comprou o Passe ou assinou o Pro logo depois de criar a conta pulou o
   // onboarding; ele abre no painel, depois da compra.
   const [onboardingPendente, setOnboardingPendente] = useState(false)
-  // "Fazer meu primeiro simulado" só aparece para quem ainda não fez nenhum.
+  // O botão só fala em "primeiro" simulado para quem ainda não fez nenhum.
   const [primeiroSimulado, setPrimeiroSimulado] = useState(false)
   const attemptsRef = useRef(0)
   const pixAttemptsRef = useRef(0)
@@ -252,11 +252,11 @@ function SuccessContent() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              {primeiroSimulado && (
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/dashboard/simulados">Fazer meu primeiro simulado</Link>
-                </Button>
-              )}
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/dashboard/simulados">
+                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -301,11 +301,11 @@ function SuccessContent() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              {primeiroSimulado && (
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/dashboard/simulados">Fazer meu primeiro simulado</Link>
-                </Button>
-              )}
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/dashboard/simulados">
+                  {primeiroSimulado ? "Fazer meu primeiro simulado" : "Fazer um simulado"}
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

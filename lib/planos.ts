@@ -56,7 +56,11 @@ export const PIX_TETO_PRO_CENTAVOS = 2900
  * O que o Pro inclui, na ordem da vitrine. Mesma lista na landing e na página
  * de assinatura dentro do app.
  *
- * ORDEM DELIBERADA: simulado primeiro, questões ilimitadas em terceiro. Era o
+ * SÓ ENTRA O QUE O PAGO LIBERA, e hoje são duas coisas: simulados além do
+ * grátis e questões sem o teto diário. O plano de estudos e a correção dos erros
+ * o Grátis também tem; já estiveram nesta lista como se fossem pagos.
+ *
+ * ORDEM DELIBERADA: simulado primeiro, questões ilimitadas depois. Era o
  * inverso. Dos 10 depoimentos de `lib/depoimentos.ts`, 4 citam o simulado por
  * nome e 8 elogiam o relatório por matéria ("ver exatamente quais matérias
  * preciso melhorar", "onde eu tô errando", "já tenho um norte"); nenhum
@@ -66,10 +70,8 @@ export const PIX_TETO_PRO_CENTAVOS = 2900
  * simulado é o veículo.
  */
 export const RECURSOS_PRO = [
-  "Simulados completos no padrão FGV, com o relatório que mostra se você passaria hoje",
-  "Plano dinâmico, que se ajusta aos seus erros",
-  "Questões ilimitadas",
-  "Revisão dos erros",
+  "Quantos simulados quiser, no padrão FGV, com o relatório que mostra se você passaria hoje",
+  "Questões ilimitadas, sem o limite de 10 por dia",
 ] as const
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,11 @@
 //   node scripts/campanha-passe48.mjs --enviar  --peca lancamento --confirmo <total> [--max 70]
 //   ... --retomar   junto do --enviar: tenta de novo quem ficou `reservado` ou
 //                   `falhou` há menos de 23 h (coberto pela chave de idempotência)
+//   --teste ... --variante padrao|simulado   só no lembrete1 (padrão do teste: simulado)
+//
+// O lembrete1 tem duas versões, escolhidas por conta na hora do envio: quem já
+// usou o simulado grátis (`users.simulado_gratis_id`) recebe a padrão, o resto
+// recebe a do simulado. A simulação mostra quantos de cada.
 //
 // TODOS os modos leem a produção (service role e chave completa do Resend),
 // inclusive o --simular: só rodar com o OK do Pedro.
@@ -62,6 +67,7 @@ function lerArgs(argv) {
     confirmo: valor("--confirmo"),
     max: valor("--max") === undefined ? 70 : Number(valor("--max")),
     retomar: argv.includes("--retomar"),
+    variante: valor("--variante"),
   }
 }
 
@@ -110,7 +116,7 @@ async function main() {
   const linhas = new Map(
     (
       await paginar(() =>
-        db.from("users").select("id, role, plano, acesso_ate, email_optout_at").order("id"),
+        db.from("users").select("id, role, plano, acesso_ate, email_optout_at, simulado_gratis_id").order("id"),
       )
     ).map((l) => [l.id, l]),
   )
@@ -135,13 +141,17 @@ async function main() {
     }
     const motivo = campanha.motivoDeFora(conta, { saiuDaNewsletter, exclusao })
     if (motivo) fora[motivo] = (fora[motivo] ?? 0) + 1
-    else recebem.push({ id: u.id, email: u.email, nome: primeiroNome(u) })
+    else recebem.push({ id: u.id, email: u.email, nome: primeiroNome(u), variante: campanha.varianteDaPeca(args.peca, conta) })
   }
 
   const resend = new Resend(exigir("RESEND_API_KEY"))
   const montar = (p) => {
     const descadastro = urlDescadastro(p.id)
-    const email = campanha.montarEmail(args.peca, { primeiroNome: p.nome, descadastroUrl: descadastro })
+    const email = campanha.montarEmail(args.peca, {
+      primeiroNome: p.nome,
+      descadastroUrl: descadastro,
+      variante: p.variante,
+    })
     return {
       from: FROM,
       to: p.email,
@@ -155,6 +165,7 @@ async function main() {
       tags: [
         { name: "campanha", value: campanha.CAMPANHA },
         { name: "peca", value: args.peca },
+        { name: "variante", value: p.variante },
       ],
     }
   }
@@ -163,7 +174,10 @@ async function main() {
     const alvo = exigir("CAMPANHA_EMAIL_TESTE").toLowerCase()
     const u = contas.find((c) => c.email?.toLowerCase() === alvo)
     if (!u) throw new Error("CAMPANHA_EMAIL_TESTE não é de uma conta: sem id não há link de descadastro")
-    const res = await resend.emails.send(montar({ id: u.id, email: u.email, nome: primeiroNome(u) }))
+    // O teste mostra a versão do simulado no lembrete, salvo `--variante padrao`.
+    const variante = args.variante ?? (args.peca === "lembrete1" ? "simulado" : "padrao")
+    if (!["padrao", "simulado"].includes(variante)) throw new Error("--variante tem que ser padrao ou simulado")
+    const res = await resend.emails.send(montar({ id: u.id, email: u.email, nome: primeiroNome(u), variante }))
     if (res.error) throw new Error(`Resend: ${res.error.name}`)
     console.log(`Teste de "${args.peca}" enviado (id ${res.data.id}). Nada foi registrado.`)
     return
@@ -197,6 +211,9 @@ async function main() {
   console.log("Fora:", fora)
   console.log(`Recebem: ${recebem.length} | já registrados: ${JSON.stringify(porStatus)}`)
   console.log(`Pendentes: ${pendentes.length}`)
+  const porVariante = {}
+  for (const p of pendentes) porVariante[p.variante] = (porVariante[p.variante] ?? 0) + 1
+  console.log("Pendentes por versão:", porVariante)
   if (!temExclusao) console.log("Aviso: sem .campanha-excluir.txt, nenhuma conta de teste foi filtrada.")
 
   if (args.modo === "simular") {

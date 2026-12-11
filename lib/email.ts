@@ -7,6 +7,7 @@ import {
   PASSE_ACESSO_ATE_TEXTO,
   PASSE_NOME,
   PASSE_VENDA_ATE_TEXTO,
+  RECURSOS_PRO,
   dataPorExtenso,
   formatarBRL,
   passeAVenda,
@@ -21,11 +22,8 @@ function diaPorExtenso(d: Date): string {
 }
 
 const FEATURES_POR_PLANO: Record<"pro" | "aprovacao", string[]> = {
-  pro: [
-    "Questões ilimitadas",
-    "Simulados completos da OAB (80 questões)",
-    "Calendário inteligente de estudos",
-  ],
+  // A mesma lista da tela de sucesso da compra (`lib/planos.ts`).
+  pro: [...RECURSOS_PRO],
   aprovacao: [
     "Tudo do plano Pro",
     "Análise avançada de desempenho",
@@ -280,7 +278,7 @@ export async function sendPasseLiberadoEmail(opts: {
   const ate = dataPorExtenso(opts.acessoAte)
 
   const paragrafos = [
-    `Pagamento confirmado. Você tem acesso a tudo até ${ate}: simulados completos com o relatório por matéria, questões sem limite e o plano que se ajusta aos seus erros.`,
+    `Pagamento confirmado. Você tem acesso a tudo até ${ate}: simulados completos com o relatório por matéria e questões sem limite.`,
     ...(opts.testeEncerrado
       ? ["Seu teste grátis do Pro foi encerrado, e nenhuma cobrança do Pro vai acontecer. Daqui até lá, o seu acesso é pelo Passe."]
       : []),

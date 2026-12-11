@@ -17,6 +17,8 @@ export function buildAvisoHtml(o: {
   preheader?: string
   /** Só em e-mail de marketing: o link de saída (`lib/email-optout.ts`). */
   descadastroUrl?: string
+  /** Link discreto logo abaixo do botão, para uma segunda opção. */
+  linkSecundario?: { url: string; label: string }
 }): string {
   const paragrafosHtml = o.paragrafos
     .map((p) =>
@@ -58,7 +60,14 @@ export function buildAvisoHtml(o: {
     ${destaqueHtml}
     <a href="${o.ctaUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px;">
       ${o.ctaLabel}
-    </a>
+    </a>${
+      o.linkSecundario
+        ? `
+    <p style="margin: 14px 0 0 0; font-size: 13px; line-height: 1.5;">
+      <a href="${o.linkSecundario.url}" style="color: #6b7280; text-decoration: underline;">${o.linkSecundario.label}</a>
+    </p>`
+        : ""
+    }
     <p style="margin: 32px 0 0 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
       ${o.rodape}
     </p>

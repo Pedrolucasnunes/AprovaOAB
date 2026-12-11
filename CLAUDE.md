@@ -727,6 +727,12 @@ Ao abrir isso:
 - **Troque o UUID da URL por ID curto _antes_ de publicar o resto** — depois seriam 2.240 redirects 301.
 - Nas páginas de prova, exibir enunciado resumido com link pra questão completa, pra não duplicar o texto (a prova 45 já tem 15.266 palavras e 665 KB de HTML).
 
+### O "% erraram" da página de questão não aparece em nenhuma delas (medido em 11/dez/2026)
+
+`getQuestionErrorRate` (`lib/seo/stats.ts`) só mostra o bloco com **30 respostas** ou mais. Medido nas 200 publicadas: **0 chegam a 30**, 2 têm 20 ou mais, 4 têm 10 ou mais, **98 não têm nenhuma resposta**, o máximo é 25 e a média, 1,3. O diagnóstico sorteia as questões entre todo o acervo, então as respostas se espalham, e a página pública não grava resposta nenhuma. **Não baixar o piso para fazer o bloco aparecer**: é o piso que impede número com amostra pequena. O código segue pronto e só aparece sozinho quando houver amostra; nenhum texto, anúncio ou página pode prometer "X% erram" sem checar que o bloco existe. O número também não aplica o filtro de 3 s do resto do app, inclui o diagnóstico feito a frio e não exclui conta admin ou de teste.
+
+**O e-mail da página de questão** (`components/seo/captura-email.tsx`) é o mesmo mecanismo da newsletter da landing: um `<form method="get">` para `/cadastro?email=`. **Não é inscrição**: nada é guardado até a conta existir, e o texto diz isso. Entra na campanha quem criar a conta e confirmar o e-mail antes do envio. O clique vai ao GTM como `seo_cta_click` com `location: questao_email`.
+
 ### `/editais/[slug]` é o template de referência
 
 794 palavras, cronograma, taxa, passo a passo, FAQ, `FAQPage` + `EducationEvent`, datas com atribuição à fonte oficial. É a melhor página do site em qualidade de SEO e a mais citável por motor de IA. Use como modelo — em especial os hubs `/questoes` (164 palavras) e `/editais` (194), que são rasos demais pro que precisam rankear.

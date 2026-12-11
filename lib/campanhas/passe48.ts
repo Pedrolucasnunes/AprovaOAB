@@ -25,14 +25,28 @@ export function ehPeca(v: unknown): v is Peca {
   return (PECAS as readonly unknown[]).includes(v)
 }
 
-export function linkDaPeca(peca: Peca): string {
+/**
+ * Só o `lembrete1` tem duas versões. `simulado` convida para o simulado grátis
+ * (1 por conta) e deixa o Passe como o passo seguinte; `padrao` é o texto que
+ * leva direto ao Passe, e é o das outras peças.
+ */
+export type Variante = "padrao" | "simulado"
+
+/** Quem já usou o simulado grátis não tem o que fazer nele: recebe a versão padrão. */
+export function varianteDaPeca(peca: Peca, conta: ContaDaCampanha): Variante {
+  if (peca !== "lembrete1") return "padrao"
+  return conta.linha?.simulado_gratis_id ? "padrao" : "simulado"
+}
+
+export function linkDaPeca(peca: Peca, variante: Variante = "padrao"): string {
+  const simulado = peca === "lembrete1" && variante === "simulado"
   const utm = new URLSearchParams({
     utm_source: "email",
     utm_medium: "email",
     utm_campaign: CAMPANHA,
-    utm_content: peca,
+    utm_content: simulado ? "lembrete1-simulado" : peca,
   })
-  return `${APP_URL}/dashboard/assinar?${utm}`
+  return `${APP_URL}${simulado ? "/dashboard/simulados" : "/dashboard/assinar"}?${utm}`
 }
 
 function dataDaProva(): string {
@@ -52,6 +66,8 @@ type Texto = {
   blocos: BlocoDeEmail[]
   destaque: string
   rodape: string
+  /** Texto do botão; sem ele, "Ver o Passe 48º". */
+  botao?: string
 }
 
 /**
@@ -74,7 +90,7 @@ export function conferirDatas(
   if (!batem) throw new Error("As datas da venda, do acesso ou da prova mudaram: revise os textos da campanha")
 }
 
-function textoDaPeca(peca: Peca, agora: Date): Texto {
+function textoDaPeca(peca: Peca, agora: Date, variante: Variante = "padrao"): Texto {
   conferirDatas()
   // Meio-dia de Brasília, para o dia não virar no fuso.
   const prova = dataPorExtenso(new Date(`${dataDaProva()}T12:00:00-03:00`), false)
@@ -104,6 +120,24 @@ function textoDaPeca(peca: Peca, agora: Date): Texto {
 
   if (peca === "lembrete1") {
     const dias = diasAteAProva(agora)
+    const destaquePasse = `O ${PASSE_NOME} libera os simulados completos de 80 questões, com o relatório por matéria, e as questões sem o limite de 10 por dia, até ${acessoAte}. ${PRECO_PASSE}, uma vez só, no Pix ou no cartão, sem renovação.`
+
+    if (variante === "simulado") {
+      return {
+        assunto: `Faltam ${dias} dias: seu simulado completo é grátis`,
+        preheader: "80 questões e o relatório que mostra se você passaria hoje.",
+        titulo: `${dias} dias para a 1ª fase`,
+        blocos: [
+          `A 1ª fase do 48º Exame é em ${prova}, daqui a ${dias} dias. Com esse prazo, o jeito mais rápido de saber onde gastar o tempo é medir o seu nível hoje.`,
+          "Quem tem conta no plano grátis tem um simulado completo de graça: 80 questões em 5 horas, com a estrutura e o peso de matéria da FGV, e o relatório que mostra se você passaria e em quais matérias perde ponto. É um por conta, e o cronômetro de 5 horas começa quando você abre a prova e não para.",
+          `Depois do resultado, o próximo passo é o ${PASSE_NOME}.`,
+        ],
+        destaque: destaquePasse,
+        rodape: `A venda do ${PASSE_NOME} vai até ${PASSE_VENDA_ATE_TEXTO}. Se o simulado grátis e as 10 questões por dia derem conta da sua preparação, siga neles.`,
+        botao: "Fazer meu simulado grátis",
+      }
+    }
+
     return {
       assunto: `Faltam ${dias} dias para a 1ª fase`,
       preheader: `Com ${dias} dias, o tempo rende mais onde você perde ponto.`,
@@ -111,7 +145,7 @@ function textoDaPeca(peca: Peca, agora: Date): Texto {
       blocos: [
         `A 1ª fase do 48º Exame é em ${prova}, daqui a ${dias} dias. Com esse prazo, o tempo rende mais nas matérias em que você perde ponto. O treino do AprovaOAB já dá prioridade às suas matérias mais fracas e é grátis, dentro das 10 questões por dia.`,
       ],
-      destaque: `O ${PASSE_NOME} libera os simulados completos de 80 questões, com o relatório por matéria, e as questões sem o limite de 10 por dia, até ${acessoAte}. ${PRECO_PASSE}, uma vez só, no Pix ou no cartão, sem renovação.`,
+      destaque: destaquePasse,
       rodape: `A venda vai até ${PASSE_VENDA_ATE_TEXTO}. Se você está no ritmo com o plano grátis, continue nele.`,
     }
   }
@@ -138,11 +172,17 @@ function escapar(s: string): string {
 
 export function montarEmail(
   peca: Peca,
-  o: { primeiroNome: string | null; descadastroUrl: string; agora?: Date },
+  o: { primeiroNome: string | null; descadastroUrl: string; agora?: Date; variante?: Variante },
 ): { assunto: string; html: string; texto: string } {
-  const t = textoDaPeca(peca, o.agora ?? new Date())
-  const link = linkDaPeca(peca)
-  const ctaLabel = `Ver o ${PASSE_NOME}`
+  const variante = o.variante ?? "padrao"
+  const t = textoDaPeca(peca, o.agora ?? new Date(), variante)
+  const link = linkDaPeca(peca, variante)
+  const ctaLabel = t.botao ?? `Ver o ${PASSE_NOME}`
+  // Na versão do simulado, o Passe segue disponível, discreto, para a mesma página do botão da versão padrão.
+  const passe =
+    peca === "lembrete1" && variante === "simulado"
+      ? { url: linkDaPeca(peca, "padrao"), label: `ou conheça o ${PASSE_NOME}` }
+      : null
   const saudacao = o.primeiroNome ? `Olá, ${o.primeiroNome}!` : "Olá!"
 
   const html = buildAvisoHtml({
@@ -156,6 +196,7 @@ export function montarEmail(
     rodape: t.rodape,
     preheader: t.preheader,
     descadastroUrl: o.descadastroUrl,
+    ...(passe ? { linkSecundario: { url: passe.url.replace(/&/g, "&amp;"), label: passe.label } } : {}),
   })
 
   const texto = [
@@ -163,6 +204,7 @@ export function montarEmail(
     ...t.blocos.map((b) => (typeof b === "string" ? b : b.lista.map((i) => `- ${i}`).join("\n"))),
     t.destaque,
     `${ctaLabel}: ${link}`,
+    ...(passe ? [`${passe.label}: ${passe.url}`] : []),
     t.rodape,
     "Time AprovaOAB",
     `Você recebe este e-mail porque tem conta no AprovaOAB. Para não receber mais e-mails como este: ${o.descadastroUrl}`,
@@ -181,6 +223,8 @@ export type ContaDaCampanha = {
     plano: string | null
     acesso_ate: string | null
     email_optout_at: string | null
+    /** Marca do simulado grátis (`users.simulado_gratis_id`); preenchida = já usou. */
+    simulado_gratis_id: string | null
   } | null
 }
 

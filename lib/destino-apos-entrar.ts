@@ -43,6 +43,9 @@ function ehIntencao(valor: string | null | undefined): valor is (typeof INTENCOE
  */
 export function destinoDaIntencao(valor: string | null | undefined, agora: Date = new Date()): string | null {
   if (valor === "pro") return "/dashboard/assinar"
+  // Gravado só pelo `proxy.ts`, para quem chega deslogado em `/dashboard/simulados`
+  // (o e-mail do simulado grátis). Fora de `INTENCOES` de propósito: não vem de `?plano=`.
+  if (valor === "simulados") return "/dashboard/simulados"
   if (valor === "passe" && passeAVenda(agora)) return "/dashboard/assinar"
   return null
 }

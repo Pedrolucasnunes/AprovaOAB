@@ -252,6 +252,7 @@ O link é uma URL assinada por HMAC-SHA256 (`lib/email-optout.ts`, `EMAIL_UNSUBS
 
 Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados à mão por `scripts/campanha-passe48.mjs` (`--simular`, `--teste`, `--enviar`; o uso está no topo do arquivo). Textos, links com UTM e quem fica de fora estão em `lib/campanhas/passe48.ts`, que é puro.
 
+- **O `lembrete1` tem duas versões, escolhidas por conta na hora do envio** (`varianteDaPeca`): quem ainda tem o simulado grátis (`users.simulado_gratis_id` vazio) recebe o convite ao simulado, com o botão para `/dashboard/simulados` (`utm_content=lembrete1-simulado`) e o link discreto "ou conheça o Passe 48º"; quem já usou recebe o texto que leva direto ao Passe (`utm_content=lembrete1`). A simulação mostra quantos de cada, e o `--teste` aceita `--variante padrao|simulado`. As duas levas de uma peça seguem a regra por conta, não por dia.
 - **Não recebem:** e-mail não confirmado, conta sem linha em `users`, admin, bloqueada, quem tem `email_optout_at`, quem está `unsubscribed` na audiência do Resend, Passe ativo, Pro e o que estiver em `.campanha-excluir.txt` (fora do git; o envio exige o arquivo).
 - **Nunca duas vezes:** `email_campanha_envios` (migration `20261207`) tem chave `(campanha, peca, user_id)`, reservada antes do envio, e o envio leva chave de idempotência, que o Resend guarda por 24 h.
 - **O plano grátis do Resend dá 100 e-mails por dia**, contando código de cadastro e cobrança (o dia vira à 0h UTC). O script manda no máximo 70 por execução (`--max`).
@@ -263,7 +264,7 @@ Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados 
 
 **`resend.contacts.list` devolve 20 por padrão.** Para a audiência inteira, usar `listarContatos` (`lib/resend-contatos.ts`).
 
-**Quem chega deslogado num link do painel leva as `utm_*` para o `/login`** (`proxy.ts`). Indo para `/dashboard/assinar`, o proxy também grava o cookie de intenção, porque o login com Google não leva o `?redirect=`.
+**Quem chega deslogado num link do painel leva as `utm_*` para o `/login`** (`proxy.ts`). Indo para `/dashboard/assinar` (valor `pro`) ou `/dashboard/simulados` (valor `simulados`, o destino do e-mail do simulado grátis), o proxy também grava o cookie de intenção, porque o login com Google não leva o `?redirect=`.
 
 ### Regras de negócio por plano
 

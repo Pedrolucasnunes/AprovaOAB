@@ -104,8 +104,11 @@ export async function proxy(req: NextRequest) {
     const r = NextResponse.redirect(loginUrl)
     // O login com Google não leva o `?redirect=`: quem ia para a tela de
     // assinatura chega lá pelo cookie de intenção (lib/destino-apos-entrar.ts).
-    if (pathname === "/dashboard/assinar") {
-      r.cookies.set(INTENCAO_COOKIE, "pro", {
+    // O mesmo vale para os simulados, destino do e-mail do simulado grátis.
+    const intencao =
+      pathname === "/dashboard/assinar" ? "pro" : pathname === "/dashboard/simulados" ? "simulados" : null
+    if (intencao) {
+      r.cookies.set(INTENCAO_COOKIE, intencao, {
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         maxAge: INTENCAO_COOKIE_MAX_AGE,

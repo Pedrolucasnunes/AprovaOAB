@@ -131,6 +131,7 @@ export function Newsletter() {
                 type="email"
                 required
                 autoComplete="email"
+                data-clarity-mask="True"
                 placeholder="seu@email.com"
                 className="min-w-0 flex-1 rounded-xl border border-night-border bg-night-card px-4 py-3 text-[15px] text-night-foreground placeholder:text-night-muted/70 autofill:shadow-[inset_0_0_0_1000px_var(--color-night-card)] autofill:[-webkit-text-fill-color:var(--color-night-foreground)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />

@@ -194,6 +194,9 @@ Quem paga o Passe tendo um Pro que renova (duas abas abertas, por exemplo) só g
 **Quem clica em "Comprar o Passe" ou em "Assinar o Pro" sem estar logado cai, depois de entrar, direto na tela de assinatura** (`/dashboard/assinar`), sem o onboarding no meio. Vale para conta nova e para quem já tinha conta e entra pelo login ou pelo Google.
 - O `?plano=passe` ou `?plano=pro` do botão vira o cookie `aoab_intencao`, de 1 hora, gravado pelo formulário do cadastro (e pelo `proxy.ts`, ver "Campanha de e-mail do Passe 48º"). Outro valor de `?plano=` o apaga (o último botão vale), e o cadastro sem `?plano=` não mexe nele, para não perder a intenção de quem vai do cadastro ao login e volta. A primeira entrada na conta o gasta.
 - Cookie, e não a query, porque o retorno do Google vem do Supabase: a query do `redirectTo` só chega ao `/auth/callback` se a lista de endereços do painel (Authentication → URL Configuration) deixar, e o painel muda sem deploy. O cadastro por e-mail também troca de tela duas vezes (código, depois login).
+- A tela de sucesso lista `RECURSOS_PRO`, a mesma lista da compra, e o botão dos simulados só diz "Fazer meu primeiro simulado" quando o `session-status` devolve `jaFezSimulado: false` (nenhum simulado, nem começado, e sem a marca do grátis; erro de leitura conta como já fez); senão, "Fazer um simulado".
+- As peças visuais das duas telas ficam em `components/passe/`: `CartaoPreco` (compra), `LinhaDoTempo` (só com o Passe à venda; datas do edital e de `PASSE_ACESSO_ATE`) e `TelaDeSituacao` (todos os estados do sucesso). As etapas do Pix mostram só o que o polling distingue: `pix_pendente` e `aguardando_webhook`.
+- **O pago libera só duas coisas:** simulados além do grátis e questões sem o limite diário. Plano de estudos e correção dos erros o Grátis também tem, então copy de venda não os apresenta como pagos.
 - O onboarding vem depois da compra: o `/api/stripe/session-status` devolve `onboardingPendente` com o Passe ou o Pro confirmado, e o "Ir pro meu painel" do `/assinar/sucesso` abre o painel com `?onboarding=true`. O modal do onboarding só abre com esse parâmetro.
 - Depois de `PASSE_VENDA_ATE` o `passe` não leva a lugar nenhum e a entrada segue o caminho normal. O `pro` sempre leva à tela de assinatura, que durante a venda mostra só o Passe.
 
@@ -268,7 +271,7 @@ Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados 
 |---|---|---|
 | Questões (treino avulso) | 10/dia | Ilimitado |
 | Treino inteligente | ✅ | ✅ |
-| Simulados completos (80 questões) | ❌ | ✅ |
+| Simulados completos (80 questões) | 1 por conta | ✅ |
 
 (Internamente o gate é sempre `plano === "free"` vs. pago, sobre o plano de ACESSO do `requireUser()`: o Passe no prazo conta como Pro, e um eventual `"aprovacao"` legado também.)
 
@@ -276,7 +279,9 @@ Três e-mails para a base (`lancamento`, `lembrete1`, `ultimos-dias`), enviados 
 - Limite diário free: verificado em `app/api/simulados/resposta/route.ts` (não em `/api/questions`) e em `/api/treino`. Conta registros em `question_attempts` de hoje. Retorna `{ error, limiteDiario: true }` com status 403 ao atingir o teto. Essa rota também grava `time_spent_ms` nas respostas de treino (as telas de Treino e de Questões medem com `performance.now()`); o ramo de simulado ignora o campo, porque `simulado_respostas` não tem a coluna.
 - **O valor do teto sai de `app_config.limites.freeDailyLimit` (`getLimitesConfig`), nunca de constante.** É a mesma fonte que o trigger `enforce_free_daily_limit` lê no banco. `lib/check-daily-limit.ts` separa I/O de decisão pelo mesmo motivo do placar: `contarQuestoesHoje` (consulta, retorna `null` pra quem não é free) e `avaliarLimite` (pura). Elas existem separadas porque a config e a contagem têm que ir no **mesmo `Promise.all`** — buscar as duas em sequência em `/api/simulados/resposta` seria uma ida ao banco a mais em toda questão respondida.
 - `carregarDiasNoTeto` **só pode ser chamada dentro do ramo do 403**. É consulta extra; no caminho de sucesso vira custo por resposta. Quem já tem `question_attempts` em memória (o `/api/dashboard`) usa `contarDiasNoTeto` direto, sem I/O.
-- Simulados: gate em `app/api/simulados/gerar/route.ts` — verifica o `plano` do guard (`=== "free"`) e retorna 403 com `{ upgrade: true }`. Na prática o free **não chega nesse 403**: a tela troca o botão por trial/assinar, então o 403 é backstop pra plano trocado no meio da sessão.
+- **Gravação em `simulados`, `simulado_attempts` e `simulado_respostas` é só pelo servidor, com `supabaseAdmin`**, nas rotas de `app/api/simulados`. A service role ignora a RLS, então cada operação confere o dono (`user_id` do usuário autenticado, ou ids tirados de uma consulta filtrada por ele). Rota nova que grave ali segue a mesma regra. A leitura continua com o cliente do usuário. No banco, `anon` e `authenticated` não têm policy nem grant de escrita nessas tabelas (`supabase/migrations/20261208_simulados_write_server_only.sql`; para desfazer, `supabase/diagnostics/20261208_simulados_write_server_only_rollback.sql`, **antes** de reverter o código).
+- Quem lê "o último simulado" filtra os finalizados (`percentual` não nulo): o em andamento tem nota nula.
+- Simulados: gate em `app/api/simulados/gerar/route.ts`. **O plano Grátis tem um simulado por conta**: a marca é `users.simulado_gratis_id` (texto, sem chave estrangeira, só o servidor escreve; migration `20261209_simulado_gratis.sql`), lida no servidor por `lib/services/simulado-gratis.ts` (nos gates do free: `gerar`, a exclusão e o resultado; e no `jaFezSimulado` da tela de sucesso), nunca no `requireUser()`; a tela de simulados lê a própria linha pelo cliente do aluno, que não consegue escrevê-la. A reserva usa `.is("simulado_gratis_id", null)` para ser atômica; quem perde a corrida desfaz o simulado criado. Já usado: 403 `{ upgrade: true, gratisUsado: true }`. A única devolução é a exclusão de uma prova **sem nenhuma resposta** (aberta e abandonada). O resultado traz `simuladoGratis` (a marca é DESTE simulado, não o plano de quem olha: um ex-Pro ou um Passe vencido abre simulados antigos que nunca foram o grátis) e a tela mostra `OfertaResultado` (Passe durante a venda, Pro depois), medida como `parede_cta_clicado` com `origem: "simulado_resultado"`; os eventos `simulado_gratis_iniciado` e `simulado_gratis_finalizado` saem do servidor. A copy não promete comentário em toda questão: cerca de 4 em cada 10 não têm. Brecha aceita: abrir o grátis, ler os enunciados e excluir sem responder devolve o grátis, sem limite; não vaza gabarito.
 
 ### A parede do limite diário
 
@@ -447,10 +452,44 @@ Onde cada um emite:
 | `limite_diario_atingido` | `/api/treino` (2×) e `/api/simulados/resposta` | **`motivo`**: `teto` ou `treino_maior_que_restante`; `estado`, `dias_no_teto` |
 | `parede_cta_clicado` | as telas, via `POST /api/eventos` | `estado`, `origem`, `destino` (`passe` durante a venda do Passe), `dias_no_teto` |
 | `admin_acesso_negado` | `proxy.ts`, gravado direto sem `track()` | `path` |
+| `checkout_iniciado` | `/api/stripe/passe`, com a sessão de checkout aberta | `session_id`, `situacao` (de `situacaoDoPasse`), `ga4_identificado` |
+| `compra_confirmada` | webhook, depois de `liberarPasse` (ver "Medição do funil do Passe") | `session_id`, `valor_centavos`, `forma_de_pagamento` (`pix`, `card`), `ga4` |
 
 `parede_cta_clicado` é o **único** evento que nasce no cliente — o clique acontece antes de qualquer requisição. Por isso existe `lib/events-client.ts` (client-safe, sem `supabaseAdmin`) e a rota `/api/eventos`, que aceita **só** os nomes de `EVENTOS_DO_CLIENTE`: endpoint de escrita com nome livre deixaria qualquer usuário logado inventar métrica no painel. `lib/analytics.ts` (dataLayer do GTM) não serve pra isso — manda pro GA4, e a análise do produto sai do `/admin/metricas`, que lê `user_events`.
 
 `origem` no `treino_iniciado` é como se mede o handoff diagnóstico → treino: o CTA da tela de resultado manda `?origem=diagnostico`. `servidas` separado de `quantidade` torna visível o treino que sai menor por falta de questão inédita.
+
+### Medição do funil do Passe — GA4 e `user_events`
+
+O funil de venda do Passe 48º é medido em dois lugares, com papéis diferentes:
+- **`user_events`** (`checkout_iniciado` e `compra_confirmada`) vale para **todo** aluno, com ou sem consentimento de cookies. É o funil do produto, e o cadastro sai de `users.created_at`.
+- **GA4** recebe só o que o consentimento de análise permite, e serve aos anúncios: `begin_checkout` no navegador e `purchase` pelo servidor.
+
+**"Consentimento de análise" inclui o padrão.** A análise é opt-out: quem ainda não escolheu no banner conta como consentido. Só a recusa salva tira a pessoa do GA4.
+
+**Para contar o funil em `user_events`:** `checkout_iniciado` repete a cada clique (cada pedido abre uma sessão nova), então conte por aluno. Em `compra_confirmada`, conte `session_id` distinto.
+
+**`begin_checkout`** (`lib/medicao.ts`) sai pelo dataLayer depois que `/api/stripe/passe` devolve a URL (pedido recusado não é início de checkout), só se a análise não foi recusada, e antes de ir para a Stripe. A navegação espera o `eventCallback` do GTM, com limite de 1 s, e não espera nada se o GTM não estiver na página. Para chegar ao GA4, o evento precisa de um gatilho e de uma tag no GTM, que se configuram no painel.
+
+**`purchase` vai pelo servidor, pelo Measurement Protocol** (`lib/services/ga4.ts`), porque só o webhook sabe que o pagamento confirmou, e o Pix confirma depois de a pessoa já ter saído da página. Como o GA4 liga a compra à pessoa:
+- a tela manda ao `/api/stripe/passe` a escolha do banner (`consentimento`). O servidor não lê o `localStorage`, e o cookie `_ga` fica no navegador depois de a pessoa recusar, então **ter o cookie não prova consentimento**. Corpo ausente ou em outro formato conta como recusa;
+- com análise consentida, a rota lê o `client_id` do `_ga` e o `session_id` do `_ga_<ID>` (o cookie de sessão tem dois formatos, `GS1` e `GS2`, e os dois são lidos) e os grava na **metadata da sessão de checkout**, nunca na do pagamento. O webhook os lê de volta;
+- **sem `client_id`, nada vai para o GA4**: a compra viraria um usuário novo, sem origem. O `compra_confirmada` registra o motivo em `ga4` (`enviado`, `sem_identificador`, `sem_configuracao`, `falhou`; existe ainda `validado`, só em evento de teste, que não é gravado), que é a cobertura do GA4 no funil;
+- `transaction_id` é o id da sessão de checkout, o valor é o `amount_total` cobrado, e o `consent` do Measurement Protocol leva os sinais de anúncio da escolha de marketing. Sem `user_id`: a política de privacidade diz que a compra vai ao GA4 sem nome nem e-mail.
+
+Dois limites do Measurement Protocol:
+- **a compra só se liga à visita (e à origem dela) se chegar até 24 h depois do início da sessão do GA.** A sessão de checkout do Passe vence em até 24 h, então um Pix pago no fim do prazo pode entrar sem origem;
+- **o servidor de validação não confere o `api_secret`**, e o de produção responde 2xx mesmo para corpo ou chave errados. Chave errada não gera erro em lugar nenhum: a prova é a primeira compra real aparecer no GA4.
+
+**Uma compra, uma medição.** O webhook chama `medirCompraDoPasse` **depois** de `liberarPasse` e por `after()`, depois de responder à Stripe. Ela nunca lança. Se a liberação lançar, a Stripe reenvia o evento e a medição só sai na passada que deu certo. O controle de `stripe_events_processed` barra o reenvio de um evento que deu certo, e a Stripe não manda o `completed` pago e o `async_payment_succeeded` para a mesma sessão. A medição vale para todo pagamento confirmado, mesmo quando `liberarPasse` não acha o aluno (o dinheiro entrou; o Sentry já avisa).
+
+**Evento de teste da Stripe (`livemode: false`) nunca chega aos painéis:** o `purchase` vai para o servidor de validação do GA4 (`/debug/mp/collect`, que não grava e responde o que está errado), e `checkout_iniciado` e `compra_confirmada` não são gravados. O `npm run dev` usa o banco de produção, e uma compra de teste entraria no funil como venda.
+
+**Nenhum dado pessoal na URL de uma página:** o GA4 e o Clarity leem o endereço inteiro. O proxy troca o `/cadastro?email=` da newsletter da landing por um cookie curto (`aoab_email`). Parâmetro pessoal novo segue a mesma regra.
+
+**O banner de cookies** tem "Aceitar todos", "Só os necessários" (recusa análise e marketing) e "Personalizar". Aceitar e recusar têm o mesmo destaque. Recusar a análise vale para o GA4 (Consent Mode) e para o Clarity; no Clarity já carregado, os cookies são apagados e a coleta sem cookies segue até a próxima carga. Nenhuma ferramenta própria de anúncios está instalada; a escolha de marketing comanda só os sinais de anúncio do Consent Mode. O `ad_Storage` do Clarity (Consent API v2) vai **sempre negado**: concedido, ele compartilha dados com a Microsoft Ads, onde não anunciamos, e a política não declara isso. Todo carregamento do Clarity manda os dois sinais. O texto do banner e o da política de privacidade andam juntos: mudança neles passa pelo Pedro.
+
+**O Consent Mode parte da escolha salva.** O `consent default` do layout (`scriptConsentDefault`, `lib/consent.ts`) lê o `localStorage` antes do GTM, e o banner só manda o `update` quando a pessoa salva. Um default fixo passaria por cima da escolha em toda carga. A tradução categoria → sinal do Consent Mode está numa tabela só (`SINAL_POR_CATEGORIA`), usada pelo script e pelo `pushConsentUpdate`.
 
 ### Métricas de ativação — `lib/services/metricas.ts` + `/admin/metricas`
 
@@ -530,6 +569,8 @@ EMAIL_UNSUBSCRIBE_SECRET
 ```
 
 Sem `STRIPE_PRICE_PASSE`, ou com um preço que não seja o de `PRECO_PASSE_CENTAVOS`, a compra do Passe responde 500 e avisa o Sentry; o resto do app segue normal.
+
+Opcionais, da medição do funil (ver "Medição do funil do Passe"): `GA4_MEASUREMENT_ID` (o `G-…` do fluxo da Web) e `GA4_API_SECRET` (GA4 → Administrador → Fluxos de dados → o fluxo da Web → chaves secretas da API do Measurement Protocol). Sem as duas, a compra não vai para o GA4 e o resto segue igual, inclusive `user_events`.
 
 Valores ficam em `.env.local` (ignorado pelo git via `.gitignore`). Em produção, estão no painel do Vercel.
 

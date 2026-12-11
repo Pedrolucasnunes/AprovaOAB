@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import * as Sentry from "@sentry/nextjs"
 import { stripe, assinaturaDaFatura, idDe, PRODUTO_PASSE } from "@/lib/stripe"
 import { supabaseAdmin } from "@/lib/supabase-admin"
@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/assinatura"
 import { salvarFormaDePagamento } from "@/lib/services/forma-de-pagamento"
 import { liberarPasse } from "@/lib/services/passe"
+import { medirCompraDoPasse } from "@/lib/services/medicao"
 import { logWarning } from "@/lib/logger"
 import Stripe from "stripe"
 
@@ -79,6 +80,10 @@ export async function POST(req: NextRequest) {
           await ativarAssinaturaDoCheckout(session, event.id)
         } else if (session.mode === "payment" && session.metadata?.produto === PRODUTO_PASSE) {
           await liberarPasse(session, event.id)
+          // Depois da liberação, e só se ela não lançou: um erro acima faz a
+          // Stripe reenviar o evento, e a compra seria medida duas vezes. Vai
+          // por `after()`, depois da resposta, e nunca lança.
+          after(() => medirCompraDoPasse(session, { livemode: event.livemode }))
         }
         break
       }

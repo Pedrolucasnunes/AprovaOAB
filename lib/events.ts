@@ -27,6 +27,15 @@ export const EVENTOS = {
   DIAGNOSTICO_LEMBRETE_ENVIADO: "diagnostico_lembrete_enviado",
   TREINO_INICIADO: "treino_iniciado",
   LIMITE_DIARIO_ATINGIDO: "limite_diario_atingido",
+  // Funil de venda do Passe 48º (`lib/services/medicao.ts`): a sessão de
+  // checkout aberta, em `/api/stripe/passe`, e o pagamento confirmado, no webhook.
+  CHECKOUT_INICIADO: "checkout_iniciado",
+  COMPRA_CONFIRMADA: "compra_confirmada",
+  // Simulado grátis (plano Grátis, um por conta): a prova gerada e a prova
+  // finalizada. O clique na oferta do resultado é o PAREDE_CTA_CLICADO, com
+  // `origem: "simulado_resultado"`.
+  SIMULADO_GRATIS_INICIADO: "simulado_gratis_iniciado",
+  SIMULADO_GRATIS_FINALIZADO: "simulado_gratis_finalizado",
   // Emitido pelo `proxy.ts`, que grava direto em `user_events` sem passar por
   // `track()` (o proxy não importa este módulo). Se mudar aqui, muda lá.
   ADMIN_ACESSO_NEGADO: "admin_acesso_negado",

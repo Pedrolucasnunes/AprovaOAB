@@ -425,7 +425,7 @@ export default function PerfilPage() {
                           <span className="text-lg font-semibold text-foreground">Plano Grátis</span>
                           <Badge variant="secondary">Ativo</Badge>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · Sem simulados</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Até 10 questões por dia · 1 simulado completo</p>
                       </div>
                       {/* Durante a venda do Passe ele é a única oferta paga, e o
                           teste do Pro nem chega a ser elegível (`proAVenda`). */}
@@ -549,15 +549,15 @@ export default function PerfilPage() {
                   </div>
                 )
               })()}
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {planoDeAcesso(plano, acessoAte) === "free"
-                  ? [["10/dia", "Questões"], ["—", "Simulados"], ["Básico", "Plano de estudos"]].map(([v, l]) => (
+                  ? [["10/dia", "Questões"], ["1", "Simulado"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-muted-foreground">{v}</p>
                         <p className="text-xs text-muted-foreground">{l}</p>
                       </div>
                     ))
-                  : [["Ilimitado", "Questões"], ["Ilimitado", "Simulados"], ["Dinâmico", "Plano de estudos"]].map(([v, l]) => (
+                  : [["Ilimitado", "Questões"], ["Ilimitado", "Simulados"]].map(([v, l]) => (
                       <div key={l} className="rounded-lg border border-border p-4 text-center">
                         <p className="text-2xl font-bold text-primary">{v}</p>
                         <p className="text-xs text-muted-foreground">{l}</p>

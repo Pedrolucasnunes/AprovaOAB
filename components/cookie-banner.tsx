@@ -56,7 +56,8 @@ export function CookieBanner() {
     setPrefsOpen(false)
   }, [])
 
-  const acknowledge = () => persist(prefs)
+  const aceitarTodos = () => persist({ analytics: true, marketing: true })
+  const soNecessarios = () => persist({ analytics: false, marketing: false })
   const savePrefs = () => persist(prefs)
 
   return (
@@ -73,19 +74,24 @@ export function CookieBanner() {
             <h2 className="text-sm font-semibold text-foreground">Privacidade & cookies</h2>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Usamos cookies de análise pra entender como você usa o AprovaOAB e melhorar a
-            plataforma. Você pode recusar ou personalizar a qualquer momento. Saiba mais na{" "}
+            Usamos cookies de análise para entender como o AprovaOAB é usado e melhorar a
+            plataforma. Cookies de marketing só são ativados com a sua permissão. Você pode
+            mudar a escolha quando quiser. Saiba mais na{" "}
             <Link href="/politica-de-privacidade" className="text-primary underline-offset-4 hover:underline">
               Política de Privacidade
             </Link>
             .
           </p>
           <div className="mt-4 flex flex-col gap-2">
-            <Button size="sm" onClick={acknowledge} className="w-full">
-              Entendi
+            {/* Aceitar e recusar com o mesmo destaque. */}
+            <Button size="sm" onClick={aceitarTodos} className="w-full">
+              Aceitar todos
+            </Button>
+            <Button size="sm" onClick={soNecessarios} className="w-full">
+              Só os necessários
             </Button>
             <Button variant="outline" size="sm" onClick={() => setPrefsOpen(true)} className="w-full">
-              Gerenciar cookies
+              Personalizar
             </Button>
           </div>
         </div>
@@ -122,8 +128,8 @@ export function CookieBanner() {
                     Análise
                   </Label>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Métricas anônimas de uso (Google Analytics) para entender quais funcionalidades
-                    ajudam mais na sua preparação.
+                    Métricas de uso (Google Analytics) e mapas de calor e gravações de navegação
+                    (Microsoft Clarity), para entender o que melhorar.
                   </p>
                 </div>
                 <Switch
@@ -144,8 +150,7 @@ export function CookieBanner() {
                     Marketing
                   </Label>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Personalização de campanhas e remarketing. Atualmente não utilizamos, mas
-                    sua escolha é registrada para o futuro.
+                    Para medir e direcionar anúncios. Ficam desligados até você autorizar.
                   </p>
                 </div>
                 <Switch

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react"
 import { SeoShell } from "@/components/seo/seo-shell"
 import { SeoCtaButton } from "@/components/seo/seo-cta"
 import { QuestaoInterativa } from "@/components/seo/questao-interativa"
+import { CapturaEmail } from "@/components/seo/captura-email"
 import { JsonLd } from "@/components/seo/json-ld"
 import {
   getAllPublicQuestions,
@@ -246,6 +247,9 @@ export default async function QuestaoPage({
           materia={q.subjectName}
         />
       </div>
+
+      {/* E-mail a caminho do cadastro (não é inscrição: ver `CapturaEmail`) */}
+      <CapturaEmail materia={q.subjectName} />
 
       {/* Relacionadas (linkagem interna) */}
       {related.length > 0 && (

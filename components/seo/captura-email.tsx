@@ -44,6 +44,8 @@ export function CapturaEmail({ materia }: { materia: string }) {
           type="email"
           required
           autoComplete="email"
+          aria-describedby="questao-email-aviso"
+          data-clarity-mask="True"
           placeholder="seu@email.com"
           className="min-w-0 flex-1 rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />
@@ -56,7 +58,7 @@ export function CapturaEmail({ materia }: { materia: string }) {
         </button>
       </form>
 
-      <p className="mt-3 text-xs text-muted-foreground">
+      <p id="questao-email-aviso" className="mt-3 text-xs text-muted-foreground">
         Na próxima tela você cria sua conta grátis, sem cartão. É assim que o e-mail entra na lista.
       </p>
     </section>

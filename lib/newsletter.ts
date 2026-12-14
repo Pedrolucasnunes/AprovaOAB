@@ -2042,10 +2042,97 @@ export const EDICAO_27: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+// Semana sem data do Exame (a próxima é 4/1) e com o começo da suspensão dos prazos
+// processuais no domingo, 20/12 (CPC, art. 220; CLT, art. 775-A; CPP, art. 798-A).
+// Termômetro sem matéria: prazo, o ângulo guardado desde a #26.
+//
+// SEM TRAVESSÃO no conteúdo (decisão do Pedro de 23/set/2026).
+//
+// Termômetro medido em 14/dez/2026 na cópia do acervo feita em 7/12 (scratchpad/n28/
+// conta28.cjs, com controles do extrator). "Prazo" como palavra inteira, com fronteira que
+// enxerga acento, no enunciado ou nas alternativas: 346 de 2.232 questões; 12,9% (18º-27º),
+// 15,9% (29º-37º), 18,0% (38º-47º). Tempo ("N dias/meses/anos/horas/semanas", número em
+// algarismo ou por extenso) em 3 ou 4 alternativas: 59 questões, lidas à mão; 15 saíram por
+// não serem prazo (pena, jornada, férias, licença, estabilidade, tempo de serviço). Nas 44 que
+// ficaram: a certa tem um prazo que nenhuma errada tem em 12; a certa tem o mesmo conjunto de
+// prazos de pelo menos uma errada em 28 (em 11, toda alternativa com prazo traz o mesmo); a
+// certa não tem prazo em 4. Recall: número composto por extenso, "48h" e "biênio" não
+// aparecem em 3 ou mais alternativas de nenhuma questão e não mudam a conta das 44.
+//
+// Questão: 80 do caderno tipo 1 do 44º (prova de 17/8/2025), gabarito preliminar e definitivo
+// A (caderno s.oab.org.br/arquivos/2025/08/fda2cc49-fbbd-4893-9b75-0f61c177cd5d.pdf; gabaritos
+// .../2025/08/30bc168f-0f26-40fa-95f9-6e171a117784.pdf e .../2025/09/b6fb7503-e2cf-4e9b-
+// 8b0a-9b822df591fe.pdf; notícias oab.org.br/noticia/63314 e 63382). O banco escreve "em
+// relação a Soraya" e o caderno "em relação à Soraya": aqui vai o texto do caderno. O exemplo
+// do termômetro é a 43 do mesmo caderno (ECA, apelação), gabarito definitivo A.
+//
+// Fontes da lei na Câmara, porque o Planalto derrubou a conexão (curl 56): CLT, art. 10-A,
+// na publicação original da Lei 13.467/2017 (www2.camara.leg.br/legin/fed/lei/2017/lei-13467-
+// 13-julho-2017-785204-publicacaooriginal-153369-pl.html); CLT, arts. 775 e 775-A (este da Lei
+// 13.545/2017), na norma atualizada (.../declei/1940-1949/decreto-lei-5452-1-maio-1943-415500-
+// normaatualizada-pe.html); CPC, arts. 219 e 220 (.../lei/2015/lei-13105-16-marco-2015-780273-
+// normaatualizada-pl.html); CPP, arts. 798 e 798-A (.../declei/1940-1949/decreto-lei-3689-3-
+// outubro-1941-322206-normaatualizada-pe.html) e Lei 14.365/2022 (.../lei/2022/lei-14365-2-
+// junho-2022-792762-publicacaooriginal-165436-pl.html), em vigor desde a publicação (DOU de
+// 3/6/2022), antes do corte de legislação do item 3.6.14.4 do edital do 48º.
+//
+// Datas: edital do 48º (s.oab.org.br/arquivos/2026/09/fb43fb37-838e-4d33-a863-99fa1f98b921.pdf):
+// locais e atendimento especializado em 4/1 (itens 3.1.1.1 e 2.7.1.7), prova das 13h às 18h
+// (3.1.1), portões às 12h30 (3.6.2), gabarito preliminar em 10/1 (cronograma), recurso das 0h
+// de 12/1 às 23h59 de 14/1 (5.3), gabarito definitivo e resultado preliminar em 27/1.
+export const EDICAO_28: NewsletterEdicao = {
+  numero: 28,
+  subject: "☕ Café com OAB #28: saber o prazo quase nunca basta",
+  preheader:
+    "Em 44 questões com prazo nas alternativas, saber o número resolvia 12. E domingo começa a pausa dos prazos processuais, mas a sua prova não para.",
+  intro: [
+    "Domingo (20/12) começa a suspensão dos prazos processuais, que vai até 20 de janeiro, inclusive, no CPC (art. 220) e na CLT (art. 775-A). A sua prova, no dia 10 de janeiro, cai dentro dessa pausa, mas não para. ⏳",
+    "Por isso o termômetro desta semana é sobre prazo. E o resultado mostra que decorar o número rende menos do que parece. 📊",
+    "A questão da semana tem “2 anos” em três alternativas, e só uma está certa. ⚖️",
+  ],
+  termometro:
+    "🟡 <strong>Saber o número do prazo quase nunca basta.</strong> A palavra “prazo” aparece em 346 das 2.232 questões do acervo, e cada vez mais: está em 13% das questões do 18º ao 27º e em 18% das do 38º ao 47º. Mas só 44 trazem um prazo em três ou quatro alternativas, menos de duas por prova (contei só prazo; ficaram de fora 15 em que o tempo era de pena, jornada, férias, licença, estabilidade ou serviço). 🔢 <strong>Nessas 44, o número sozinho resolvia 12.</strong> Em 28, a certa tinha o mesmo prazo de pelo menos uma errada, e em 11 delas toda alternativa que falava em prazo trazia o mesmo número. Nas outras 4, a certa nem falava em prazo. 🧭 <strong>O que decide é o resto:</strong> de quando se conta, até quando, se é em dias úteis, o que suspende e qual é o recurso. No 44º, duas alternativas davam 10 dias para a apelação do adolescente; a certa era a que dizia que o sistema recursal do ECA é o do Código de Processo Civil, e a errada falava no de Processo Penal.",
+  questao: {
+    titulo: "🎯 A questão da semana: três vezes “2 anos”",
+    fonte: "FGV · Exame de Ordem XLIV/2025 · questão 80 do caderno tipo 1",
+    enunciado:
+      "Soraya integrava o contrato social de uma sociedade empresária, mas se afastou dela em janeiro de 2019 e registrou sua saída perante a Junta Comercial em dezembro de 2021. Joana foi empregada da sociedade empresária em questão de abril de 2019 a setembro de 2022, tendo ajuizado reclamação trabalhista em outubro de 2023. Obteve vitória judicial e iniciou a execução em janeiro de 2025. Não tendo a sociedade empresária solvabilidade, requereu o direcionamento da execução contra os sócios atuais, sem êxito. Então, requereu que a execução fosse feita em relação à Soraya. Considerando esses fatos e o que prevê a CLT, assinale a afirmativa correta.",
+    alternativas: [
+      { letra: "A", texto: "É possível a execução de Soraya porque, entre a averbação de sua saída e o ajuizamento da ação, transcorreu prazo inferior a 2 anos." },
+      { letra: "B", texto: "Uma vez que entre o afastamento de Soraya e o início da execução transcorreu prazo superior a 2 anos, ela não poderá ser executada." },
+      { letra: "C", texto: "Entre o afastamento de Soraya e o ajuizamento da ação transcorreu prazo superior a 2 anos, pelo que a ex-sócia não poderá ser executada." },
+      { letra: "D", texto: "Tendo sido sócia à época da prestação dos serviços de Joana, e enriquecido com o seu labor, Soraya pode ser executada a qualquer tempo." },
+    ],
+    gabarito: "A",
+    comentario:
+      "A resposta está no art. 10-A da CLT, incluído pela reforma trabalhista (Lei 13.467/2017): o sócio retirante responde de forma subsidiária pelas dívidas trabalhistas do período em que figurou como sócio, “<em>somente em ações ajuizadas até dois anos depois de averbada a modificação do contrato</em>”. O prazo começa no registro da saída e termina no ajuizamento da ação. Soraya registrou a saída na Junta em dezembro de 2021, e Joana ajuizou a reclamação em outubro de 2023: menos de dois anos. É a letra A. 🔍 A B e a C começam a contar do afastamento, em janeiro de 2019, que não é o marco da lei; a B ainda estica a conta até a execução, quando o que importa é a data da ação. E a D apaga o prazo: o ex-sócio não responde “a qualquer tempo”. Resposta: <strong>A</strong>.",
+  },
+  pegadinha:
+    "A armadilha é usar a data da vida real. 🎭 Soraya saiu da empresa em janeiro de 2019, e por essa conta os dois anos teriam acabado em janeiro de 2021, muito antes da ação de Joana. Mas a CLT conta da averbação: para esse prazo, a saída que vale é a registrada na Junta, em dezembro de 2021, e a janela ficou aberta até dezembro de 2023. 🧠 <strong>Fixa assim:</strong> o prazo do ex-sócio começa na averbação da saída e para no ajuizamento da ação. E ele é o último da fila: primeiro a empresa devedora, depois os sócios atuais, só então os retirantes, exatamente a ordem que a história segue. Se ficar comprovada fraude na alteração do contrato, ele responde solidariamente com os demais (parágrafo único).",
+  noticia: {
+    titulo: "📰 Tá rolando: nenhuma data do 48º até 4 de janeiro",
+    texto:
+      "📌 O calendário do 48º não tem nenhuma data entre hoje e 3 de janeiro. Depois, vem tudo em sequência. 📍 <strong>4 de janeiro:</strong> os locais da prova objetiva e a lista dos pedidos de atendimento especializado deferidos e indeferidos. 📝 <strong>10 de janeiro:</strong> a prova, das 13h às 18h (horário de Brasília), com os portões fechando às 12h30, e o gabarito preliminar no mesmo dia. ⚖️ <strong>12 a 14 de janeiro:</strong> o prazo de recurso contra o gabarito preliminar. 📊 <strong>27 de janeiro:</strong> o gabarito definitivo e o resultado preliminar da 1ª fase. Todas as datas estão em <a href=\"" +
+      APP_URL +
+      "/editais/48-exame-oab\" style=\"color:#c8a04a;font-weight:600;\">aprovaoab.app.br/editais/48-exame-oab</a>.",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "O CPP tem duas regras que parecem brigar. O art. 798 diz que os prazos são “<em>contínuos e peremptórios, não se interrompendo por férias, domingo ou dia feriado</em>”. E o art. 798-A, incluído pela Lei 14.365/2022, suspende o curso dos prazos de 20 de dezembro a 20 de janeiro, como o CPC e a CLT. As duas valem juntas: férias, domingo e feriado não interrompem o prazo penal, mas essa janela de fim de ano suspende. E mesmo a janela tem três exceções: os casos “<em>que envolvam réus presos, nos processos vinculados a essas prisões</em>”, os procedimentos da Lei Maria da Penha e as medidas urgentes, “<em>mediante despacho fundamentado do juízo competente</em>”. Nessas três, pode haver até audiência e sessão de julgamento no período. 🔒 A regra vale desde junho de 2022, antes do corte de legislação do 48º.",
+  },
+  dica:
+    "São <strong>26 dias</strong> até 10 de janeiro. 🧭 Pra revisar prazo do jeito que a FGV cobra, faça uma ficha de quatro linhas para cada prazo que você estuda: o número; de quando se conta e até quando; se é em dias úteis (prazo processual no CPC e na CLT) ou contínuo (no CPP); e o que suspende ou interrompe. Se você só sabe a primeira linha, ainda não sabe o prazo. 🎯 Pra saber onde você está nas matérias, o <a href=\"" +
+    APP_URL +
+    "/dashboard\" style=\"color:#c8a04a;font-weight:600;\">diagnóstico</a> leva 10 minutos e é de graça. Boa semana. 🍀",
+  examDays: 26,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_27
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_28

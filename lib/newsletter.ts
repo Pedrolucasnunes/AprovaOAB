@@ -2129,10 +2129,93 @@ export const EDICAO_28: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+// Semana de Natal, 18 dias antes da 1ª fase do 48º (envio previsto para quarta, 23/12).
+// Termômetro sem matéria: o tamanho da prova, o ângulo guardado desde a #28.
+//
+// SEM TRAVESSÃO no conteúdo (decisão do Pedro de 23/set/2026).
+//
+// Termômetro medido em 22/dez/2026 no CADERNO oficial de cada prova, e não no acervo
+// (scratchpad/n29/conta29.cjs e parte29.cjs): o acervo resume o texto das provas antigas
+// (no 30º, 12% menos palavras que o caderno; do 41º em diante, menos de 1%, fora o 43º,
+// que tem 78 questões no banco). Palavras das 80 questões, sem cabeçalho, rodapé nem a
+// letra das alternativas: 38º 14.453, 39º 14.722, 40º 14.282, 41º 14.774, 42º 14.486,
+// 43º 14.907, 44º 14.654, 45º 15.004, 46º 14.916 e 47º 16.590 (e, de 2019, 28º 14.715 e
+// 30º 15.539). Acima de 200 palavras: de 22 a 39 questões nas outras nove, 47 no 47º;
+// abaixo de 150: de 19 a 31, e 10 no 47º. Caso e alternativas: 49,5% do texto do 47º nas
+// alternativas, contra 48,4% a 53,0% nas outras nove. Questões mais longas: 30 do 47º (324
+// palavras, também a maior em caracteres) e 52 do 40º (377). Controles: o 47º do caderno
+// bate com o acervo (80 de 80 casadas, 77 com o mesmo número de palavras; a 30 tem 324 nos
+// dois) e o 30º não bate (69 casadas, 15 iguais). O caderno do 35º tem a fonte embaralhada
+// e ficou de fora; as provas de 2020 a 2023 não foram medidas no caderno, por isso o texto
+// não diz "a mais longa de todas".
+//
+// Questão: 30 do caderno tipo 1 do 47º (prova de 6/9/2026), gabarito preliminar e definitivo
+// C (definitivo: s.oab.org.br/arquivos/2026/09/572dc8e2-78a0-4e37-b6de-20709e2c59ab.pdf).
+// Texto do caderno, igual ao do acervo. Lei 9.784/1999, arts. 48 e 49; CF, art. 5º, XXXV.
+//
+// Notícia: ADI 7.768, rel. Alexandre de Moraes, proposta pelo Conselho Federal da OAB;
+// sustentações orais em 9/12/2026 e julgamento a ser retomado sem data definida
+// (oab.org.br/noticia/64955; conjur.com.br/2026-dez-09/stf-comeca-a-julgar-monitoramento-
+// de-conversas-entre-presos-e-advogados). Leis na Câmara: Lei 8.906/1994, art. 7º, III; LEP,
+// arts. 41-B e 52, V; Lei 11.671/2008, art. 3º, § 2º (os dois últimos da Lei 13.964/2019);
+// Lei 15.358/2026 (Marco Legal do Combate ao Crime Organizado), que incluiu o art. 41-B, em
+// vigor desde a publicação (DOU de 25/3/2026), antes do corte de legislação do 48º.
+//
+// Você sabia: Lei 4.090/1962 (ementa) e Lei 4.749/1965, arts. 1º e 2º, § 2º (a Câmara não
+// registra alteração nem revogação); CLT, art. 611-B, V. A questão do 13º é a 70 do caderno
+// tipo 1 do XXX Exame (prova de 20/10/2019); o gabarito oficial dela não foi achado, por isso
+// o texto não diz qual alternativa era a certa.
+export const EDICAO_29: NewsletterEdicao = {
+  numero: 29,
+  subject: "☕ Café com OAB #29: o 47º foi a prova mais longa das últimas dez",
+  preheader:
+    "Contei as palavras das dez últimas provas no caderno oficial: o 47º teve 1,7 mil a mais que o 46º, nas mesmas 5 horas. E faltam 18 dias para a sua.",
+  intro: [
+    "Semana de Natal, e faltam 18 dias para a 1ª fase do 48º. Se o tempo de estudo encolher nos dias de festa, esta edição ajuda a escolher o que fazer com ele. 🎄",
+    "O termômetro mediu o tamanho das dez últimas provas, palavra por palavra, no caderno oficial de cada uma. O 47º, de setembro, foi a mais longa delas. 📏",
+    "E a questão da semana é a mais longa do 47º: 324 palavras, e as quatro alternativas falam em separação de Poderes. ⚖️",
+  ],
+  termometro:
+    "🟡 <strong>O 47º foi a prova mais longa das últimas dez.</strong> Contei as palavras das 80 questões no caderno oficial de cada prova, do 38º ao 47º Exame. As nove primeiras ficaram entre 14,3 mil e 15 mil palavras. O 47º, de setembro, teve 16,6 mil: 1,7 mil a mais que o 46º. É como se o 46º tivesse 9 questões a mais para ler, nas mesmas 5 horas. 📏 <strong>Não foi uma questão gigante.</strong> A mais longa do 47º tem 324 palavras, e o 40º já tinha trazido uma de 377. O que cresceu foi a questão comum: 47 das 80 passaram de 200 palavras, contra 22 a 39 nas outras nove provas, e só 10 ficaram abaixo de 150, contra 19 a 31. E cresceram juntos o caso e as alternativas, que seguem com metade das palavras. 🔮 Não dá para saber se o 48º vai manter esse tamanho. Mas treinar para a prova longa e receber uma curta é bem melhor do que o contrário.",
+  questao: {
+    titulo: "🎯 A questão da semana: a mais longa do 47º",
+    fonte: "FGV · Exame de Ordem XLVII/2026 · questão 30 do caderno tipo 1",
+    enunciado:
+      "A sociedade empresária Esperança formulou dois pedidos perante a Administração Pública. Um deles corresponde ao deferimento de um ato administrativo simples vinculado, para o qual preenche os respectivos requisitos previstos em lei. O outro diz respeito a um ato administrativo simples discricionário, em relação ao qual houve a apresentação da documentação pertinente, para fins de apreciação. Ocorre que a Administração Pública está inerte em relação aos aludidos pleitos há mais de dois anos, razão pela qual você, como advogado(a), foi contratado(a) para adotar as medidas pertinentes em juízo, com o objetivo de defender os interesses da mencionada pessoa jurídica. Assinale a opção que indica a conduta que você, corretamente, deve adotar.",
+    alternativas: [
+      { letra: "A", texto: "As ações ajuizadas devem, em ambos os casos, pleitear apenas o reconhecimento da omissão administrativa, com a determinação para que haja o pronunciamento da autoridade competente, considerando que em nenhuma das hipóteses o Judiciário poderá reconhecer o direito subjetivo ao ato pretendido sem violar o princípio da separação de Poderes." },
+      { letra: "B", texto: "Somente deve ser ajuizada ação com o objetivo de obter reconhecimento da omissão administrativa, com a determinação para que haja o pronunciamento da autoridade competente em relação ao ato vinculado, na medida em que os atos discricionários não podem ser submetidos ao controle jurisdicional, em razão do princípio da separação de Poderes." },
+      { letra: "C", texto: "Deve ser ajuizada ação para obter o reconhecimento da omissão administrativa, com a determinação para que haja o pronunciamento da autoridade competente, no que concerne ao ato discricionário, e para o reconhecimento do direito subjetivo à obtenção do ato vinculado, providência, nesse último caso, que não viola o princípio da separação de Poderes." },
+      { letra: "D", texto: "Nas duas situações, deve ser ajuizada ação para obter o deferimento do ato, pois o preenchimento dos requisitos previstos em lei para o ato vinculado e a apresentação da documentação pertinente para o ato discricionário ensejam o direito subjetivo à obtenção de ambas as providências pelo Judiciário, sem que haja a violação ao princípio da separação de Poderes." },
+    ],
+    gabarito: "C",
+    comentario:
+      "A questão parece pedir a teoria inteira do controle judicial, mas pede duas respostas, uma para cada pedido. 🔍 <strong>Ato vinculado:</strong> a empresa preenche os requisitos da lei, e não sobra escolha para a Administração. Por isso o juiz pode reconhecer o direito ao ato sem invadir a função de ninguém. <strong>Ato discricionário:</strong> a escolha é da Administração, e o juiz não pode fazê-la no lugar dela. Mas o silêncio também não vale: a Administração “<em>tem o dever de explicitamente emitir decisão</em>”, diz a lei do processo administrativo federal (Lei 9.784/1999, art. 48). Então o juiz reconhece a omissão e manda decidir. É a letra C. 🚫 A A nega ao juiz o que ele pode fazer no ato vinculado. A D dá a ele, no discricionário, uma escolha que não é dele. E a B pede só uma decisão sobre o vinculado e desiste do discricionário, como se ele escapasse do controle judicial, quando “<em>a lei não excluirá da apreciação do Poder Judiciário lesão ou ameaça a direito</em>” (CF, art. 5º, XXXV). Resposta: <strong>C</strong>.",
+  },
+  pegadinha:
+    "A armadilha é a separação de Poderes, que aparece nas quatro alternativas. 🎭 A A e a B usam o princípio para tirar poder do juiz; a D, para dar poder demais a ele; e a certa, para marcar o limite: reconhecer o direito ao ato vinculado “<em>não viola o princípio da separação de Poderes</em>”. Quem escolhe pela expressão pode marcar qualquer uma. 🧠 <strong>Fixa assim:</strong> diante do silêncio da Administração, o juiz faz o que a lei já decidiu. No ato vinculado, a lei decidiu tudo, e ele reconhece o direito; no discricionário, a lei deixou a escolha para o administrador, e ele só manda decidir. E repare no que não muda nada: “simples” está nos dois pedidos (é o ato que nasce da vontade de um único órgão), e os “mais de dois anos” só mostram uma demora muito além do razoável. Na esfera federal, depois de concluída a instrução, a Administração tem “<em>o prazo de até trinta dias para decidir</em>”, prorrogável uma vez por igual período, com motivação expressa (Lei 9.784/1999, art. 49).",
+  noticia: {
+    titulo: "📰 Tá rolando: o STF e a conversa entre preso e advogado",
+    texto:
+      "⚖️ No dia 9 de dezembro, o Plenário do STF começou a julgar a ADI 7.768, em que a OAB questiona regras do Pacote Anticrime (Lei 13.964/2019) sobre o monitoramento nos presídios. Os ministros ouviram as sustentações orais, e o julgamento continua em data ainda não marcada. A OAB defendeu que o atendimento entre advogado e preso só seja monitorado em situações excepcionais, “<em>mediante decisão judicial específica, individualizada e fundamentada</em>”; a Procuradoria-Geral da República defendeu a validade das regras. 📚 <strong>Para a prova, o que já está na lei:</strong> é direito do advogado “<em>comunicar-se com seus clientes, pessoal e reservadamente, mesmo sem procuração, quando estes se acharem presos</em>”, ainda que incomunicáveis (Estatuto da Advocacia, art. 7º, III). No regime disciplinar diferenciado, as entrevistas são monitoradas, menos as com o defensor, e nos presídios federais de segurança máxima o monitoramento não alcança o atendimento advocatício; nos dois casos, “<em>salvo expressa autorização judicial em contrário</em>” (LEP, art. 52, V, e Lei 11.671/2008, art. 3º, § 2º). É o alcance dessa exceção que está em julgamento. 🔒 E, desde março, o Marco Legal do Combate ao Crime Organizado (Lei 15.358/2026) diz para onde vai a conversa entre advogado e cliente monitorada por “<em>razões fundadas de conluio criminoso reconhecidas judicialmente</em>”: só para o juízo que controla a legalidade da investigação, e não para o que julga a ação penal (LEP, art. 41-B).",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "O 13º salário nasceu com nome de Natal. A ementa da Lei 4.090, de 1962, é “<em>Institui a gratificação de Natal para os trabalhadores</em>”. Em 1965, a Lei 4.749 dividiu o pagamento em duas partes: um adiantamento de metade do salário entre fevereiro e novembro e o restante “<em>até o dia 20 de dezembro de cada ano</em>”. E quem quer o adiantamento junto com as férias tem que pedir “<em>no mês de janeiro do correspondente ano</em>”. 🎄 O nome de Natal ainda cai na prova. No XXX Exame, em 2019, a FGV usou os dois nomes na mesma questão, “<em>13º salário</em>” e “<em>gratificação natalina</em>”, e armou duas pegadinhas com o calendário e com a negociação coletiva: uma alternativa mandava pedir o adiantamento com as férias em março, e outra deixava a convenção coletiva suprimir o 13º, o que a CLT proíbe (art. 611-B, V).",
+  },
+  dica:
+    "São <strong>18 dias</strong> até 10 de janeiro, e sobram dois domingos: 27 de dezembro e 3 de janeiro. 🧭 Use um deles para a última prova inteira, das 13h às 18h, como no dia: 80 questões seguidas, sem parar para conferir o gabarito. Se der, escolha uma prova recente que você ainda não fez; o 47º, a mais longa, é o melhor treino de fôlego. O objetivo não é a nota, é chegar à questão 80 lendo com a mesma atenção da questão 1. 🎯 Se preferir fazer no app, o <a href=\"" +
+    APP_URL +
+    "/dashboard/simulados\" style=\"color:#c8a04a;font-weight:600;\">simulado</a> tem 80 questões, com as matérias na ordem da prova, e um cronômetro de 5 horas que não para (no plano grátis, é um por conta). Como sorteia questões de vários Exames, ele tem, em média, menos texto que o 47º. Boa semana e feliz Natal. 🎄",
+  examDays: 18,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_28
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_29

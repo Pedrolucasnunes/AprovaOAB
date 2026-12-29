@@ -2212,10 +2212,92 @@ export const EDICAO_29: NewsletterEdicao = {
   examLabel: "até a 1ª fase do 48º",
 }
 
+// Semana do Ano-Novo, 12 dias antes da 1ª fase do 48º (envio previsto para terça, 29/12).
+// Termômetro sem matéria: quanto do 47º voltou a uma regra ou a um artigo das nove provas
+// anteriores. A #19 (Eleitoral) e a #22 (ECA) mostraram repetição dentro de uma matéria;
+// aqui a medida é a prova inteira, para responder se vale refazer prova antiga na reta final.
+//
+// SEM TRAVESSÃO no conteúdo (decisão do Pedro de 23/set/2026).
+//
+// Termômetro medido em 28/dez/2026 no CADERNO oficial de cada prova (scratchpad/n30):
+// corpus30.cjs separa enunciado e alternativas das 800 questões do 38º ao 47º;
+// similar30.cjs compara cada questão do 47º com as 720 do 38º ao 46º (TF-IDF de palavras e
+// de pares de palavras, cosseno) e guarda a mais parecida de cada uma. Li os 29 pares com
+// semelhança de 0,10 ou mais e classifiquei à mão (classifica30.json): 6 com a mesma regra
+// decidindo as duas questões, 5 com o mesmo artigo e outra pergunta, 18 só com o mesmo
+// tema. Controles: os pares já conhecidos (47º q20 com 43º q20; 45º q71 com 40º q74) saem
+// em primeiro lugar; entre matérias diferentes, a semelhança chega a 0,142, então ela só
+// escolhe o que ler, e a leitura decide. Abaixo de 0,10 não li, por isso o texto fala em
+// piso. Gabaritos oficiais dos pares da mesma regra: 47º tipo 1 (definitivo), 46º tipo 3
+// (oab.fgv.br/arq/649/103500_oab261_gabarito_definitivo.pdf), 44º tipo 1
+// (s.oab.org.br/arquivos/2025/09/b6fb7503-e2cf-4e9b-8b0a-9b822df591fe.pdf), 43º tipo 1
+// (s.oab.org.br/arquivos/2025/05/2d003602-840e-4ef2-9a4a-004144a35268.pdf) e 40º tipo 1
+// (s.oab.org.br/arquivos/2024/04/b64dd2cd-94fb-47fa-90b6-459e2d375a69.pdf).
+//
+// Questão: 27 do caderno tipo 1 do 47º (prova de 6/9/2026), gabarito definitivo A. Texto do
+// caderno, igual ao do acervo. CF, arts. 151, III, e 148, I. A irmã é a 29 do caderno tipo 1
+// do 44º (prova de 17/8/2025), gabarito definitivo A; a alternativa da calamidade é a B.
+//
+// Notícia: ADI 5.334, rel. Nunes Marques, proposta pela PGR, julgamento concluído em
+// dezembro de 2026, por maioria (conjur.com.br/2026-dez-26/supremo-mantem-inscricao-na-oab-
+// para-advogados-publicos-e-dispensa-defensores; direitonews.com.br/2026/12/defensores-
+// publicos-nao-precisam-inscricao-oab-advogados-publicos-sim-decide-stf.html). Tema 936
+// (RE 609.517), abril de 2026. Leis na Câmara: Lei 8.906/1994, art. 3º, § 1º; LC 80/1994,
+// art. 4º, § 6º (incluído pela LC 132/2009). Edital do 48º, item 3.4.1.2.
+//
+// Você sabia: CF, art. 150, III, b e c, e § 1º (redação da EC 42/2003); arts. 155, III
+// (IPVA), e 156, I (IPTU). Local de prova: cronograma do edital do 48º (4/1/2027).
+export const EDICAO_30: NewsletterEdicao = {
+  numero: 30,
+  subject: "☕ Café com OAB #30: a FGV repetiu regra, e até pegadinha",
+  preheader:
+    "Comparei o 47º com as nove provas anteriores: pelo menos 11 das 80 questões voltaram a uma regra ou a um artigo que já tinha caído. E a sua prova é em 12 dias.",
+  intro: [
+    "Última semana do ano, e faltam 12 dias para a 1ª fase do 48º. A pergunta desta edição é de reta final: vale a pena refazer prova antiga? 🗓️",
+    "O termômetro responde com o 47º: comparei as 80 questões com as das nove provas anteriores, e a FGV voltou a regras que já tinha cobrado. Em dois casos, repetiu até a alternativa errada. 🔁",
+    "E a questão da semana se passa nesta mesma semana do calendário: uma lei federal publicada em 29 de dezembro isenta o IPTU do ano seguinte. ⚖️",
+  ],
+  termometro:
+    "🟡 <strong>Pelo menos 11 das 80 questões do 47º voltaram a uma regra ou a um artigo das provas anteriores.</strong> Comparei o texto de cada questão do 47º, de setembro, com o das 720 questões do 38º ao 46º, no caderno oficial, e li os 29 pares mais parecidos. 🔁 <strong>Em 6, a mesma regra decidia as duas questões:</strong> a União não pode isentar imposto municipal (44º e 47º); em regra, não há ITBI quando o sócio integraliza o capital com um imóvel (40º e 47º); a representação por captação ilícita de sufrágio vai até a diplomação (43º e 47º); a empresa responde por crime ambiental cometido por decisão do seu representante, em benefício dela (44º e 47º); o regime de bens segue a lei do país do domicílio dos noivos (46º e 47º); e o governador decreta a intervenção no município, sem ordem judicial, quando faltam as contas ou o mínimo da educação (46º e 47º). <strong>Em outras 5, voltou o artigo, com outra pergunta:</strong> qual estado cobra o ITCMD, o parcelamento da dívida na execução, a equiparação salarial, o recurso adesivo e o servidor com regime próprio de previdência. 🎭 E em duas a FGV repetiu até a alternativa errada: a calamidade pública como licença para a União isentar, e a empresa que não poderia responder por crime. 📌 São 11 de 80, cerca de uma em cada sete, e o número é um piso: comparei só com nove provas, e a busca por texto parecido não acha a regra que volta escrita de outro jeito.",
+  questao: {
+    titulo: "🎯 A questão da semana: a lei de 29 de dezembro",
+    fonte: "FGV · Exame de Ordem XLVII/2026 · questão 27 do caderno tipo 1",
+    enunciado:
+      "Em razão de grave calamidade pública causada por fortes enchentes no território do Município Alfa no final de 2024, a União transferiu a tal Município, devidamente autorizada por lei específica, vultosos recursos para combater os efeitos da calamidade natural. De modo a também aliviar a pressão tributária sobre os cidadãos dessa municipalidade, lei ordinária federal, publicada em 29/12/2024, previu também a isenção de Imposto sobre a Propriedade Predial e Territorial Urbana (IPTU) nesse Município, durante todo o ano de 2025. Sabendo-se que o fato gerador do IPTU, nesse Município, ocorre em 1º de janeiro de cada ano, assinale a afirmativa correta.",
+    alternativas: [
+      { letra: "A", texto: "Tal isenção, ainda que concedida por razões humanitárias, viola a autonomia tributária municipal, por ter sido concedida pela União." },
+      { letra: "B", texto: "Por configurar lei de isenção mais benéfica ao contribuinte, seu efeito de impedir a cobrança do IPTU poderá ser produzido imediatamente." },
+      { letra: "C", texto: "Tal lei, embora constitucional, não poderá produzir seus efeitos em 1º de janeiro de 2025, sob pena de violação à anterioridade tributária nonagesimal." },
+      { letra: "D", texto: "Tratando-se de estado de calamidade pública, existe autorização constitucional para que o Congresso Nacional, com sanção do Presidente da República, conceda esse tipo de isenção." },
+    ],
+    gabarito: "A",
+    comentario:
+      "A questão parece pedir a data em que a isenção começa, mas a resposta vem antes: quem pode dar essa isenção? 🔍 O IPTU é imposto municipal, e a Constituição proíbe a União de “<em>instituir isenções de tributos da competência dos Estados, do Distrito Federal ou dos Municípios</em>” (art. 151, III). Quem tem o poder de cobrar o imposto é quem pode dispensá-lo, e a União, que não cobra IPTU, não pode isentá-lo, nem pelo melhor dos motivos. É a letra A. 🚫 A B e a C discutem a partir de quando a isenção valeria, como se ela valesse; a C chega a dizer que a lei é constitucional. E a D inventa uma autorização que a Constituição não dá. 🔁 <strong>A FGV já tinha cobrado essa regra no 44º, em 2025,</strong> com a mesma cena: calamidade no município, dinheiro da União e isenção federal de IPTU. Lá, a certa dizia que a isenção “<em>deveria ter sido veiculada por lei municipal</em>”. Resposta: <strong>A</strong>.",
+  },
+  pegadinha:
+    "A isca é a calamidade pública, e ela funciona porque existe na Constituição tributária, só que para outra coisa. 🎭 A calamidade deixa a União <strong>cobrar mais</strong>: por lei complementar, ela pode instituir empréstimo compulsório “<em>para atender a despesas extraordinárias, decorrentes de calamidade pública, de guerra externa ou sua iminência</em>” (art. 148, I). Nada ali deixa a União abrir mão do imposto de outro ente. No 44º, uma alternativa errada dizia que, na calamidade, a União “<em>fica autorizada por lei federal a conceder isenção de qualquer imposto municipal</em>”; no 47º, a D fala em “<em>autorização constitucional</em>” para o Congresso. Quem guarda a palavra e esquece a regra cai nas duas. 🧠 <strong>Fixa assim:</strong> isenção vem de quem tem o poder de cobrar. Imposto municipal, lei municipal.",
+  noticia: {
+    titulo: "📰 Tá rolando: advogado público precisa de OAB, e defensor, não",
+    texto:
+      "⚖️ Em dezembro, o STF concluiu o julgamento da ADI 5.334, em que a Procuradoria-Geral da República questionou regras do Estatuto da Advocacia. Por maioria, seguindo o relator, Nunes Marques, a Corte manteve obrigatória a inscrição na OAB para os advogados públicos (da AGU, das procuradorias e afins), que, quando atuam nas funções do cargo, respondem só às corregedorias da própria carreira. E dispensou dela os defensores públicos. Para a advocacia pública, a conclusão repete a do Tema 936, julgado em abril. 📚 <strong>Para a prova:</strong> a letra do Estatuto não mudou. Exercem advocacia, “<em>além do regime próprio a que se subordinem</em>”, os integrantes da Advocacia-Geral da União, da Procuradoria da Fazenda Nacional, “<em>da Defensoria Pública</em>” e das procuradorias de Estados, Distrito Federal e Municípios (art. 3º, § 1º). O que o STF fixou foi a leitura: o defensor está na lista, mas não depende de inscrição, porque a capacidade postulatória dele “<em>decorre exclusivamente de sua nomeação e posse no cargo público</em>” (Lei Complementar 80/1994, art. 4º, § 6º). E o edital do 48º avisa que a resposta pode ter de refletir “<em>a jurisprudência pacificada dos Tribunais Superiores</em>” (item 3.4.1.2).",
+  },
+  curiosidade: {
+    titulo: "💡 Você sabia?",
+    texto:
+      "Lei que aumenta imposto, publicada nestes últimos dias do ano, em regra não vale em 1º de janeiro. A Constituição exige duas esperas: o ano seguinte ao da publicação e mais 90 dias, porque o imposto não pode ser cobrado antes de decorridos “<em>noventa dias da data em que haja sido publicada a lei que os instituiu ou aumentou</em>” (art. 150, III, b e c). Mas há exceções, e uma delas pega justamente dois impostos cujo fato gerador costuma ser 1º de janeiro: a espera de 90 dias não se aplica “<em>à fixação da base de cálculo dos impostos previstos nos arts. 155, III, e 156, I</em>”, que são o IPVA e o IPTU (art. 150, § 1º). Por isso o município que atualiza o valor dos imóveis numa lei publicada até 31 de dezembro já usa a base nova no IPTU do ano que começa. A alíquota, não: lei que aumenta a alíquota do IPTU espera os 90 dias. 🎆",
+  },
+  dica:
+    "São <strong>12 dias</strong> até 10 de janeiro. 🧭 Se a FGV repete regra, a revisão que mais rende agora é a dos seus erros. Pegue as questões que você errou nas últimas provas e simulados e escreva, para cada uma, em uma linha, a regra que decidia a questão, como “isenção de imposto municipal, só por lei municipal”. Na véspera, você relê só as linhas, e não as questões. 🎯 No app, o <a href=\"" +
+    APP_URL +
+    "/dashboard/treino\" style=\"color:#c8a04a;font-weight:600;\">treino</a> puxa as matérias em que você mais erra e não repete questão que você já acertou. 📍 E anote: pelo cronograma do edital, o local de prova sai na segunda, 4 de janeiro, em oab.fgv.br. Boa semana e feliz Ano-Novo. 🎆",
+  examDays: 12,
+  examLabel: "até a 1ª fase do 48º",
+}
+
 // ATENÇÃO: o cron de segunda recria o rascunho da CURRENT_EDICAO sem checar se ela
 // já foi enviada. Esquecer de mover este ponteiro gera, no Resend, um rascunho
 // idêntico ao da semana passada. Aconteceu em 03/ago/2026 com a #8, em
 // 21/set/2026 com a #15, em 28/set/2026 com a #16, em 05/out/2026 com a #17, em
 // 12/out/2026 com a #18, em 19/out/2026 com a #19, em 26/out/2026 com a #20, em
 // 02/nov/2026 com a #21 e em 09/nov/2026 com a #22.
-export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_29
+export const CURRENT_EDICAO: NewsletterEdicao = EDICAO_30
